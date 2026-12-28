@@ -1,7 +1,9 @@
 #!/bin/bash
 # inside.sh: the part of old.sh that runs in the container
 set -e; X=$HOME/extra; mkdir -p "$X"; J=${JOBS:-$(nproc)}
-get() { [ -e "$X/$1" ] && echo "$3 *$X/$1" | sha256sum -c --status - && return; curl -fsSL --retry 3 -o "$X/$1" "$2"; echo "$3 *$X/$1" | sha256sum -c --status - || { sha256sum "$X/$1"; echo "inside.sh: $1 is not the file that was tested"; exit 1; }; }
+# Qt's own server is not always there: then a mirror, for the checksum says whether it is the same file
+fetch() { local u; for u in "$2" "${2/download.qt.io/mirrors.dotsrc.org\/qtproject}" "${2/download.qt.io/ftp.fau.de\/qtproject}"; do curl -fsSL --connect-timeout 20 --speed-limit 20000 --speed-time 30 --retry 2 -o "$1" "$u" && return; done; return 1; }
+get() { [ -e "$X/$1" ] && echo "$3 *$X/$1" | sha256sum -c --status - && return; fetch "$X/$1" "$2"; echo "$3 *$X/$1" | sha256sum -c --status - || { sha256sum "$X/$1"; echo "inside.sh: $1 is not the file that was tested"; exit 1; }; }
 # Qt, as its makers build it for older systems
 U=https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_6121/qt6_6121/qt.qt6.6121; V=6.12.1-0-202611180427; T=-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z; Q=$X/qt
 get qtbase.7z $U.linux_gcc_64/${V}qtbase$T 4d788ab11c38af56f0d6fead23cf6e133e5fb9c8c31ffe41bfc1df2a21c1dc39 & get qtdeclarative.7z $U.linux_gcc_64/${V}qtdeclarative$T f1099a9debf5c610ea4d59504dda85b62536febc62e68f47e47cb65c870f08d5 & get qtsvg.7z $U.linux_gcc_64/${V}qtsvg$T 7f1be015cf4adb403e671410931605da3ec4d446cd18407fdac16199dab2e75e & get qtwayland.7z $U.linux_gcc_64/${V}qtwayland$T df935afbc94287e2f916ce24d27758cbc63c3368eb194ba815c434ee8fc56565 &

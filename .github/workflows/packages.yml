@@ -1,0 +1,130 @@
+# Both packages, from the same scripts that build them on a PC (tools/linux/old.sh, tools/windows/build.sh and package.sh), each tried afterwards on a clean system.
+# A tag vX.Y.Z makes a draft release of them, which nobody sees until it is published by hand. By hand ("Run workflow") or for a pull request, the packages are at the end of the run's page.
+name: Packages
+on:
+  push: { tags: ["v*"] }
+  pull_request: { paths-ignore: ["**.md", "docs/**", ".github/ISSUE_TEMPLATE/**"] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "packages-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
+# What was kept from earlier runs saves time, but a release is built from nothing.
+env: { KEEP: "${{ github.ref_type != 'tag' }}" }
+
+jobs:
+  look:
+    name: Nothing of Apple's, and the version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: tools/checks/noapple.sh
+      - name: The tag is the version
+        if: github.ref_type == 'tag'
+        run: '[ "$GITHUB_REF_NAME" = "v$(cat VERSION)" ] || { echo "::error::the tag is $GITHUB_REF_NAME, the file VERSION says $(cat VERSION)"; exit 1; }'
+
+  linux:
+    name: Linux
+    needs: look
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env: { WORK: /home/runner/old }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: env.KEEP == 'true'
+        with:
+          path: |
+            ~/old/home/extra/*.7z
+            ~/old/home/extra/*.tar.*
+            ~/old/home/extra/openssl
+            ~/old/home/extra/curl
+            ~/old/home/ios-native/build/lib
+          key: linux-${{ hashFiles('build.sh', 'tools/linux/*.sh') }}
+      - run: tools/linux/old.sh dist
+      - name: Try it
+        run: |
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 # as install.sh tells people on Ubuntu
+          tools/linux/try.sh dist/*.tar.zst
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: linux, path: dist/, if-no-files-found: error, compression-level: 0 }
+
+  # The three parts that take long, side by side
+  windows-parts:
+    name: Windows, ${{ matrix.part }}
+    needs: look
+    runs-on: windows-2025
+    timeout-minutes: 90
+    strategy: { matrix: { part: [gpu, engine, macros] } }
+    defaults: { run: { shell: bash } }
+    env: { GH_TOKEN: "${{ github.token }}" } # the engine takes one header of the GPU library through GitHub's API
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # the engine's own sources change too often to keep it
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: kept
+        if: env.KEEP == 'true' && matrix.part != 'engine'
+        with:
+          path: |
+            build/win/lib
+            build/win/cc.exe
+            build/macros/OpenAppleMacrosServer.exe
+          key: windows-${{ matrix.part }}-${{ hashFiles('build.sh', 'tools/windows/build.sh', 'tools/windows/swift.sh', 'tools/windows/cc.c', '*.windows.patch') }}
+      - if: matrix.part == 'macros' && steps.kept.outputs.cache-hit != 'true'
+        run: tools/windows/swift.sh
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: tools/windows/build.sh ${{ matrix.part }}
+      - if: matrix.part == 'engine'
+        run: tools/windows/build.sh os
+      - name: What the compilers said
+        if: failure()
+        run: tail -n 60 build/*.out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-${{ matrix.part }}
+          # (VERSION is there so that every part has its paths from the same folder)
+          path: |
+            VERSION
+            build/win/lib/reims_vgpu_c.dll
+            build/win/iosrun.exe
+            build/win/view.exe
+            build/win/cc.exe
+            build/macros/OpenAppleMacrosServer.exe
+          retention-days: 3
+
+  windows:
+    name: Windows
+    needs: windows-parts
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: windows-*, merge-multiple: true }
+      - run: tools/windows/build.sh setup
+      - run: tools/windows/build.sh app
+      - run: tools/windows/package.sh
+      - name: Try it
+        run: tools/windows/try.sh dist/*-setup.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: windows, path: dist/, if-no-files-found: error, compression-level: 0 }
+
+  draft:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: files }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          mkdir all; mv files/linux/* files/windows/* all/; cd all; sha256sum -c ./*.sha256; ls -l
+          V=${GITHUB_REF_NAME#v}; for f in "vphone-launcher-$V-x86_64.tar.zst" "vPhone-Launcher-$V-x86_64-setup.exe" "vPhone-Launcher-$V-x86_64.zip"; do [ -e "$f.sha256" ] && [ -e "$f" ]; done
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes --title "vPhone Launcher $V" ./*

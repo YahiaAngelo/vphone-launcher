@@ -1,0 +1,67 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		000000000000000000000001 /* c/App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>";};
+		000000000000000000000002 /* c/OldThing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OldThing.h; sourceTree = "<group>";};
+		000000000000000000000003 /* c/OldThing.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = OldThing.m; sourceTree = "<group>";};
+		000000000000000000000004 /* c/Classic-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Classic-Bridging-Header.h"; sourceTree = "<group>";};
+		000000000000000000000005 /* c/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>";};
+		000000000000000000000006 /* c/Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>";};
+		000000000000000000000007 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>";};
+		000000000000000000000008 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>";};
+		000000000000000000000009 /* strings */ = {isa = PBXVariantGroup; children = (000000000000000000000007, 000000000000000000000008,); name = Localizable.strings; sourceTree = "<group>";};
+		00000000000000000000000A /* k/Kit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kit.swift; sourceTree = "<group>";};
+		00000000000000000000000B /* w/Widget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget.swift; sourceTree = "<group>";};
+		00000000000000000000000C /* w/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>";};
+		00000000000000000000000D /* base */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>";};
+		00000000000000000000000E /* app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Classic.app; sourceTree = BUILT_PRODUCTS_DIR;};
+		00000000000000000000000F /* kit */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Kit.framework; sourceTree = BUILT_PRODUCTS_DIR;};
+		000000000000000000000010 /* ext */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ClassicWidget.appex; sourceTree = BUILT_PRODUCTS_DIR;};
+		000000000000000000000011 /* g/Classic */ = {isa = PBXGroup; children = (000000000000000000000001, 000000000000000000000002, 000000000000000000000003, 000000000000000000000004, 000000000000000000000005, 000000000000000000000006, 000000000000000000000009,); path = Classic; sourceTree = "<group>";};
+		000000000000000000000012 /* g/Kit */ = {isa = PBXGroup; children = (00000000000000000000000A,); path = Kit; sourceTree = "<group>";};
+		000000000000000000000013 /* g/Widget */ = {isa = PBXGroup; children = (00000000000000000000000B, 00000000000000000000000C,); path = Widget; sourceTree = "<group>";};
+		000000000000000000000014 /* g/Products */ = {isa = PBXGroup; children = (00000000000000000000000E, 00000000000000000000000F, 000000000000000000000010,); name = Products; sourceTree = "<group>";};
+		000000000000000000000015 /* g */ = {isa = PBXGroup; children = (00000000000000000000000D, 000000000000000000000011, 000000000000000000000012, 000000000000000000000013, 000000000000000000000014,); sourceTree = "<group>";};
+		000000000000000000000016 /* cp/Debug */ = {isa = XCBuildConfiguration; baseConfigurationReference = 00000000000000000000000D; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; CURRENT_PROJECT_VERSION = 12; GCC_PREPROCESSOR_DEFINITIONS = ("NUMBER=7", "$(inherited)",); TARGETED_DEVICE_FAMILY = "1,2";}; name = Debug;};
+		000000000000000000000017 /* cp/Release */ = {isa = XCBuildConfiguration; baseConfigurationReference = 00000000000000000000000D; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; CURRENT_PROJECT_VERSION = 12; GCC_PREPROCESSOR_DEFINITIONS = ("NUMBER=7", "$(inherited)",); TARGETED_DEVICE_FAMILY = "1,2";}; name = Release;};
+		000000000000000000000018 /* cp */ = {isa = XCConfigurationList; buildConfigurations = (000000000000000000000016, 000000000000000000000017,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		000000000000000000000019 /* ca/Debug */ = {isa = XCBuildConfiguration; buildSettings = {PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = com.example.Classic; INFOPLIST_FILE = Classic/Info.plist; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_NSCameraUsageDescription = "To test"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; SWIFT_OBJC_BRIDGING_HEADER = "Classic/Classic-Bridging-Header.h"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SPECIAL"; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = BrandBlue;}; name = Debug;};
+		00000000000000000000001A /* ca/Release */ = {isa = XCBuildConfiguration; buildSettings = {PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = com.example.Classic; INFOPLIST_FILE = Classic/Info.plist; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_NSCameraUsageDescription = "To test"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; SWIFT_OBJC_BRIDGING_HEADER = "Classic/Classic-Bridging-Header.h"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SPECIAL"; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = BrandBlue;}; name = Release;};
+		00000000000000000000001B /* ca */ = {isa = XCConfigurationList; buildConfigurations = (000000000000000000000019, 00000000000000000000001A,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		00000000000000000000001C /* ck/Debug */ = {isa = XCBuildConfiguration; buildSettings = {PRODUCT_NAME = "$(TARGET_NAME:c99extidentifier)"; PRODUCT_BUNDLE_IDENTIFIER = com.example.Classic.Kit; GENERATE_INFOPLIST_FILE = YES;}; name = Debug;};
+		00000000000000000000001D /* ck/Release */ = {isa = XCBuildConfiguration; buildSettings = {PRODUCT_NAME = "$(TARGET_NAME:c99extidentifier)"; PRODUCT_BUNDLE_IDENTIFIER = com.example.Classic.Kit; GENERATE_INFOPLIST_FILE = YES;}; name = Release;};
+		00000000000000000000001E /* ck */ = {isa = XCConfigurationList; buildConfigurations = (00000000000000000000001C, 00000000000000000000001D,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		00000000000000000000001F /* cw/Debug */ = {isa = XCBuildConfiguration; buildSettings = {PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = com.example.Classic.Widget; INFOPLIST_FILE = Widget/Info.plist; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = Classic;}; name = Debug;};
+		000000000000000000000020 /* cw/Release */ = {isa = XCBuildConfiguration; buildSettings = {PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = com.example.Classic.Widget; INFOPLIST_FILE = Widget/Info.plist; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = Classic;}; name = Release;};
+		000000000000000000000021 /* cw */ = {isa = XCConfigurationList; buildConfigurations = (00000000000000000000001F, 000000000000000000000020,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		000000000000000000000024 /* px/Kit */ = {isa = PBXContainerItemProxy; containerPortal = 000000000000000000000022; proxyType = 1; remoteGlobalIDString = 000000000000000000000023; remoteInfo = Kit;};
+		000000000000000000000025 /* d/Kit */ = {isa = PBXTargetDependency; target = 000000000000000000000023; targetProxy = 000000000000000000000024;};
+		000000000000000000000027 /* px/ClassicWidget */ = {isa = PBXContainerItemProxy; containerPortal = 000000000000000000000022; proxyType = 1; remoteGlobalIDString = 000000000000000000000026; remoteInfo = ClassicWidget;};
+		000000000000000000000028 /* d/ClassicWidget */ = {isa = PBXTargetDependency; target = 000000000000000000000026; targetProxy = 000000000000000000000027;};
+		000000000000000000000029 /* b/embedkit */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000F; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy,);};};
+		00000000000000000000002A /* b/c/App.swift */ = {isa = PBXBuildFile; fileRef = 000000000000000000000001;};
+		00000000000000000000002B /* b/c/OldThing.m */ = {isa = PBXBuildFile; fileRef = 000000000000000000000003;};
+		00000000000000000000002C /* p1 */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000002A, 00000000000000000000002B,); runOnlyForDeploymentPostprocessing = 0;};
+		00000000000000000000002D /* b/kit */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000F;};
+		00000000000000000000002E /* p2 */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000002D,); runOnlyForDeploymentPostprocessing = 0;};
+		00000000000000000000002F /* b/c/Assets.xcassets */ = {isa = PBXBuildFile; fileRef = 000000000000000000000006;};
+		000000000000000000000030 /* b/strings */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009;};
+		000000000000000000000031 /* p3 */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000002F, 000000000000000000000030,); runOnlyForDeploymentPostprocessing = 0;};
+		000000000000000000000032 /* p4 */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000029,); runOnlyForDeploymentPostprocessing = 0; dstPath = ""; dstSubfolderSpec = 10; name = "Embed Frameworks";};
+		000000000000000000000033 /* b/ext */ = {isa = PBXBuildFile; fileRef = 000000000000000000000010;};
+		000000000000000000000034 /* p5 */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000033,); runOnlyForDeploymentPostprocessing = 0; dstPath = ""; dstSubfolderSpec = 13; name = "Embed Foundation Extensions";};
+		000000000000000000000035 /* t/Classic */ = {isa = PBXNativeTarget; buildConfigurationList = 00000000000000000000001B; buildPhases = (00000000000000000000002C, 00000000000000000000002E, 000000000000000000000031, 000000000000000000000032, 000000000000000000000034,); buildRules = (); dependencies = (000000000000000000000025, 000000000000000000000028,); name = Classic; productName = Classic; productReference = 00000000000000000000000E; productType = "com.apple.product-type.application";};
+		000000000000000000000036 /* b/k/Kit.swift */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000A;};
+		000000000000000000000037 /* p6 */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000036,); runOnlyForDeploymentPostprocessing = 0;};
+		000000000000000000000023 /* t/Kit */ = {isa = PBXNativeTarget; buildConfigurationList = 00000000000000000000001E; buildPhases = (000000000000000000000037,); buildRules = (); dependencies = (); name = Kit; productName = Kit; productReference = 00000000000000000000000F; productType = "com.apple.product-type.framework";};
+		000000000000000000000038 /* b/w/Widget.swift */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000B;};
+		000000000000000000000039 /* p7 */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000038,); runOnlyForDeploymentPostprocessing = 0;};
+		000000000000000000000026 /* t/ClassicWidget */ = {isa = PBXNativeTarget; buildConfigurationList = 000000000000000000000021; buildPhases = (000000000000000000000039,); buildRules = (); dependencies = (); name = ClassicWidget; productName = ClassicWidget; productReference = 000000000000000000000010; productType = "com.apple.product-type.app-extension";};
+		000000000000000000000022 /* project */ = {isa = PBXProject; attributes = {LastUpgradeCheck = 1600;}; buildConfigurationList = 000000000000000000000018; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, de, Base,); mainGroup = 000000000000000000000015; productRefGroup = 000000000000000000000014; projectDirPath = ""; projectRoot = ""; targets = (000000000000000000000035, 000000000000000000000023, 000000000000000000000026,);};
+	};
+	rootObject = 000000000000000000000022 /* Project object */;
+}

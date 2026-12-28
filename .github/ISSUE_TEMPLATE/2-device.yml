@@ -1,0 +1,58 @@
+name: 'A device does not work'
+description: 'It does not start, stops, freezes, or its picture, touch, keyboard or network is wrong'
+title: '[Device] '
+labels: [device]
+body:
+  - type: dropdown
+    id: system
+    attributes:
+      label: 'Your system'
+      options:
+        - 'Windows 11'
+        - 'Windows 10'
+        - 'Omarchy or Arch Linux'
+        - 'Another Linux'
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 'What is wrong?'
+      options:
+        - 'It does not start'
+        - 'It stops or restarts by itself'
+        - 'It freezes'
+        - 'The picture is wrong or black'
+        - 'Touch or keyboard'
+        - 'Network'
+        - 'Sound'
+        - 'Something else'
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: 'Model and iOS version'
+      placeholder: 'iPhone 16, iOS 26.6.2'
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 'What happened?'
+      description: 'What you did before it, and whether it happens every time. A picture helps.'
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: |
+        Run `ios report` in a terminal and paste what it prints: your PC, graphics card and devices, and the last lines of the device's log. Your user name is taken out, but read it through before you send it.
+        On Windows, if `ios` is not found: `& "$env:LOCALAPPDATA\Programs\vPhone Launcher\ios.cmd" report` in PowerShell.
+      render: text
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Please do not attach anything of Apple's (iOS files, `.ipsw`, `Xcode.xip`, SDKs), or an app that you may not share.

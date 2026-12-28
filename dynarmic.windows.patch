@@ -1,0 +1,332 @@
+diff --git a/src/dynarmic/CMakeLists.txt b/src/dynarmic/CMakeLists.txt
+index 327d95c..7d58a72 100644
+--- a/src/dynarmic/CMakeLists.txt
++++ b/src/dynarmic/CMakeLists.txt
+@@ -452,7 +452,14 @@ if ("riscv" IN_LIST ARCHITECTURE)
+ endif()
+ 
+ if (WIN32)
+-    target_sources(dynarmic PRIVATE backend/exception_handler_windows.cpp)
++    target_sources(dynarmic PRIVATE backend/exception_handler_posix.cpp)  # ios-native: through src/windows/posix; it knows this fork's tagged addresses
++    # ios-native: the Linux calls of this fork, answered in src/windows/posix
++    set(IOSNATIVE_POSIX "${CMAKE_CURRENT_SOURCE_DIR}/../../../src/windows/posix")
++    target_sources(dynarmic PRIVATE "${IOSNATIVE_POSIX}/posix.cpp" "${IOSNATIVE_POSIX}/files.cpp" "${IOSNATIVE_POSIX}/process.cpp" "${IOSNATIVE_POSIX}/spawn.cpp" "${IOSNATIVE_POSIX}/events.cpp" "${IOSNATIVE_POSIX}/inet.cpp" "${IOSNATIVE_POSIX}/missing.cpp")
++    target_include_directories(dynarmic BEFORE PRIVATE "${IOSNATIVE_POSIX}")
++    target_compile_definitions(dynarmic PRIVATE _FILE_OFFSET_BITS=64)
++    target_compile_options(dynarmic PRIVATE "SHELL:-include \"${IOSNATIVE_POSIX}/posix.h\"")
++    target_link_libraries(dynarmic PRIVATE bcrypt winpthread)
+ elseif (APPLE)
+     find_path(MACH_EXC_DEFS_DIR "mach/mach_exc.defs")
+     if (NOT MACH_EXC_DEFS_DIR)
+diff --git a/src/dynarmic/backend/exception_handler_posix.cpp b/src/dynarmic/backend/exception_handler_posix.cpp
+index 726f0dc..27bac83 100644
+--- a/src/dynarmic/backend/exception_handler_posix.cpp
++++ b/src/dynarmic/backend/exception_handler_posix.cpp
+@@ -171,7 +171,7 @@ void SigHandler::SigAction(int sig, siginfo_t* info, void* raw_context) {
+ #    if defined(__APPLE__)
+ #        define CTX_RIP (mctx->__ss.__rip)
+ #        define CTX_RSP (mctx->__ss.__rsp)
+-#    elif defined(__linux__)
++#    elif defined(__linux__) || defined(_WIN32)
+ #        define CTX_RIP (mctx.gregs[REG_RIP])
+ #        define CTX_RSP (mctx.gregs[REG_RSP])
+ #    elif defined(__FreeBSD__)
+@@ -194,7 +194,7 @@ void SigHandler::SigAction(int sig, siginfo_t* info, void* raw_context) {
+         if (iter != sig_handler->code_block_infos.end()) {
+             FakeCall fc = iter->cb(CTX_RIP);
+ 
+-#    if defined(__linux__)
++#    if defined(__linux__) || defined(_WIN32)
+             if (fc.adjust_reg >= 0 && fc.adjust_reg < 16 && fc.adjust_reg != 4 && fc.fixup_rip) {
+                 // Xbyak / x86 register numbers -> ucontext gregs
+                 static constexpr int kGreg[16] = {REG_RAX, REG_RCX, REG_RDX, REG_RBX, REG_RSP, REG_RBP, REG_RSI, REG_RDI,
+diff --git a/src/dynarmic/backend/x64/a32_emit_x64.h b/src/dynarmic/backend/x64/a32_emit_x64.h
+index b35529c..326b25c 100644
+--- a/src/dynarmic/backend/x64/a32_emit_x64.h
++++ b/src/dynarmic/backend/x64/a32_emit_x64.h
+@@ -6,6 +6,7 @@
+ #pragma once
+ 
+ #include <array>
++#include <map>
+ #include <optional>
+ #include <set>
+ #include <tuple>
+diff --git a/src/dynarmic/backend/x64/a64_emit_x64.cpp b/src/dynarmic/backend/x64/a64_emit_x64.cpp
+index 7a8cdcd..f7393e7 100644
+--- a/src/dynarmic/backend/x64/a64_emit_x64.cpp
++++ b/src/dynarmic/backend/x64/a64_emit_x64.cpp
+@@ -57,6 +57,13 @@
+ #include "dynarmic/ir/microinstruction.h"
+ #include "dynarmic/ir/opcodes.h"
+ 
++#ifdef _WIN32  // ios-native: paths and file numbers are those of src/windows/posix, not the C library's
++std::FILE* posix_fopen(const char* path, const char* mode);
++#    define X86SIM_FOPEN ::posix_fopen
++#else
++#    define X86SIM_FOPEN std::fopen
++#endif
++
+ // TODO: Have ARM flags in host flags and not have them use up GPR registers unless necessary.
+ // TODO: Actually implement that proper instruction selector you've always wanted to sweetheart.
+ 
+@@ -988,7 +995,16 @@ size_t A64EmitX64::SaveChunk(const std::string& path, const u8 cache_uuid[16], u
+         if (wfd < 0) {
+             return 0;
+         }
++#ifdef _WIN32
++        close(wfd);
++        f = X86SIM_FOPEN(path.c_str(), "wb");
++        if (!f) {
++            unlink(path.c_str());
++            return 0;
++        }
++#else
+         f = fdopen(wfd, "wb");
++#endif
+         if (!f) {
+             close(wfd);
+             unlink(path.c_str());
+@@ -1059,7 +1075,7 @@ size_t A64EmitX64::SaveChunk(const std::string& path, const u8 cache_uuid[16], u
+ 
+ std::vector<u64> A64EmitX64::ReadPersistentDescriptors(const std::string& path, const u8 cache_uuid[16], u64 build_id) {
+     std::vector<u64> out;
+-    FILE* f = std::fopen(path.c_str(), "rb");
++    FILE* f = X86SIM_FOPEN(path.c_str(), "rb");
+     if (!f) {
+         return out;
+     }
+@@ -1143,7 +1159,7 @@ bool ReadView(FILE* f, FileView& v) {
+ 
+ std::vector<u8> A64EmitX64::ReadPersistentPool(const std::string& path) {
+     std::vector<u8> out;
+-    FILE* f = std::fopen(path.c_str(), "rb");
++    FILE* f = X86SIM_FOPEN(path.c_str(), "rb");
+     if (!f) {
+         return out;
+     }
+@@ -1302,6 +1318,7 @@ void SpawnHugeCopy(const std::string& map_path, const std::string& hp, u64 pad)
+     if (stat((hp + ".building").c_str(), &ks) == 0 && time(nullptr) - ks.st_mtime < 300) {
+         return;
+     }
++#ifndef _WIN32  // (off by default, and a matter of Linux's huge pages)
+     Dl_info di{};
+     if (!dladdr(reinterpret_cast<void*>(&SpawnHugeCopy), &di) || !di.dli_fname) {
+         return;
+@@ -1325,12 +1342,16 @@ void SpawnHugeCopy(const std::string& map_path, const std::string& hp, u64 pad)
+         while (waitpid(static_cast<pid_t>(pid), &st, __WCLONE) < 0 && errno == EINTR) {
+         }
+     }
++#endif
+ }
+ 
+ // Perf 12: pad = (image address - file offset) mod 2 MB. The copy holds that many bytes before the .map's, so the copy's
+ // offsets line up with addresses modulo 2 MB and the kernel can map it with 2 MB pages (with offset 0x1000 at a page
+ // that is not 2 MB-aligned it never could: the 2026-11-03 A/B ran entirely on 4 KB mappings of the copy).
+ int HugeImageFd(const std::string& map_path, int mfd, u64 pad) {
++#ifdef _WIN32
++    return -1;
++#else
+     // Off by default (2026-11-03 defaults A/B, 3 fresh boots each): no measurable speed win over the file mapping
+     // (Settings cold 4.34-4.51 vs 4.26-4.32 s, boot and taps equal), and the tmpfs copy pins the whole image in RAM
+     // (1216 MB) where the page cache holds only touched, reclaimable pages. X86SIM_A64_AOT_HUGE=1 turns it on.
+@@ -1382,6 +1403,7 @@ int HugeImageFd(const std::string& map_path, int mfd, u64 pad) {
+         return -1;
+     }
+     return open(hp.c_str(), O_RDONLY | O_CLOEXEC);
++#endif
+ }
+ 
+ // Maps [lo, hi) of the image from the huge copy when there is one (else from mfd) at file offset off.
+@@ -1419,7 +1441,7 @@ size_t A64EmitX64::LoadPersistentCache(const std::string& path, const u8 cache_u
+             close(lock_fd);  // releases the flock
+         }
+     };
+-    FILE* f = std::fopen(path.c_str(), "rb");
++    FILE* f = X86SIM_FOPEN(path.c_str(), "rb");
+     if (!f) {
+         return 0;
+     }
+@@ -1519,9 +1541,17 @@ size_t A64EmitX64::LoadPersistentCache(const std::string& path, const u8 cache_u
+         };
+         mix(std::bit_cast<u64>(kIndexMagic));
+         struct stat st {};
++#ifdef _WIN32
++        if (stat(path.c_str(), &st) == 0) {
++#else
+         if (fstat(fileno(f), &st) == 0) {
++#endif
+             mix(static_cast<u64>(st.st_size));
++#ifdef _WIN32
++            mix(static_cast<u64>(st.st_mtime));
++#else
+             mix(static_cast<u64>(st.st_mtim.tv_sec) * 1000000000ull + static_cast<u64>(st.st_mtim.tv_nsec));
++#endif
+             mix(static_cast<u64>(st.st_ino));
+         }
+         for (u64 b : new_bases) {
+@@ -1556,6 +1586,9 @@ size_t A64EmitX64::LoadPersistentCache(const std::string& path, const u8 cache_u
+             if (ok && end_ceil > ceil_u) {
+                 void* m = MapImageRange(map_path, mfd, ceil_u, end_ceil, static_cast<off_t>(ceil_u - floor_u));
+                 ok = m != MAP_FAILED;
++                if (ok) {
++                    code.MemoryIsThere(reinterpret_cast<const u8*>(end_ceil));
++                }
+             }
+             mapped = ok;
+         }
+@@ -1656,7 +1689,7 @@ size_t A64EmitX64::LoadPersistentCache(const std::string& path, const u8 cache_u
+     code.EnableWriting();
+     if (mapped) {
+         std::fseek(f, static_cast<long>(hdr.code_size), SEEK_CUR);
+-    } else if (std::fread(begin, 1, hdr.code_size, f) != hdr.code_size) {
++    } else if (code.EnsureMemoryCommitted(hdr.code_size); std::fread(begin, 1, hdr.code_size, f) != hdr.code_size) {
+         code.DisableWriting();
+         std::fclose(f);
+         return 0;
+@@ -2004,7 +2037,12 @@ void A64EmitX64::PublishStaticIndex(const std::string& idx_path, std::vector<Fas
+         const std::string tmp = UniqueTmpPath(idx_path);
+         const int wfd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+         if (wfd >= 0) {
++#ifdef _WIN32
++            close(wfd);
++            if (FILE* w = X86SIM_FOPEN(tmp.c_str(), "wb")) {
++#else
+             if (FILE* w = fdopen(wfd, "wb")) {
++#endif
+                 bool ok = std::fwrite(&h, sizeof h, 1, w) == 1;
+                 ok = ok && std::fwrite(cbs.data(), 8, cbs.size(), w) == cbs.size();
+                 ok = ok && std::fwrite(static_image.blocks, sizeof(StaticImage::Block), h.n_blocks, w) == h.n_blocks;
+@@ -2017,7 +2055,9 @@ void A64EmitX64::PublishStaticIndex(const std::string& idx_path, std::vector<Fas
+                     (void)link(tmp.c_str(), idx_path.c_str());
+                 }
+             } else {
++#ifndef _WIN32
+                 close(wfd);
++#endif
+             }
+             unlink(tmp.c_str());
+         }
+diff --git a/src/dynarmic/backend/x64/block_of_code.cpp b/src/dynarmic/backend/x64/block_of_code.cpp
+index 1b49f03..9e2f7d5 100644
+--- a/src/dynarmic/backend/x64/block_of_code.cpp
++++ b/src/dynarmic/backend/x64/block_of_code.cpp
+@@ -36,6 +36,11 @@
+ #include "dynarmic/backend/x64/perf_map.h"
+ #include "dynarmic/backend/x64/stack_layout.h"
+ 
++#ifdef _WIN32
++void* posix_place(size_t size, unsigned long kind, unsigned long prot);  // ios-native: memory high up, as patched code counts on
++void* posix_code_place(unsigned long long at, size_t size);              // the same at a fixed address, where a file may take the place of a part
++#endif
++
+ namespace Dynarmic::Backend::X64 {
+ 
+ #ifdef _WIN32
+@@ -109,13 +114,23 @@ u64 HostCallStub(u64 target, u64 from) {
+ namespace {
+ 
+ constexpr size_t CONSTANT_POOL_SIZE = 2 * 1024 * 1024;
++#ifdef _WIN32
++constexpr size_t PRELUDE_COMMIT_SIZE = 4 * 1024 * 1024;   // Windows counts what is promised, used or not, for every process
++#else
+ constexpr size_t PRELUDE_COMMIT_SIZE = 16 * 1024 * 1024;
++#endif
+ 
+ class CustomXbyakAllocator : public Xbyak::Allocator {
+ public:
+ #ifdef _WIN32
+     uint8_t* alloc(size_t size) override {
+-        void* p = VirtualAlloc(nullptr, size, MEM_RESERVE, PAGE_READWRITE);
++        void* p = nullptr;
++        if (const u64 hint = g_next_code_cache_address.exchange(0)) {
++            p = ::posix_code_place(hint, size);
++        }
++        if (p == nullptr) {
++            p = ::posix_place(size, MEM_RESERVE, PAGE_READWRITE);
++        }
+         if (p == nullptr) {
+             throw Xbyak::Error(Xbyak::ERR_CANT_ALLOC);
+         }
+@@ -429,11 +444,15 @@ size_t BlockOfCode::SpaceRemaining() const {
+ void BlockOfCode::EnsureMemoryCommitted([[maybe_unused]] size_t codesize) {
+ #ifdef _WIN32
+     if (committed_size < size_ + codesize) {
+-        committed_size = std::min<size_t>(maxSize_, committed_size + codesize);
++        const size_t was = committed_size;  // only what is new: a file may lie before it (the shared image)
++        committed_size = std::min<size_t>(maxSize_, std::max(committed_size, size_) + codesize);
++        if (committed_size == was) {
++            return;
++        }
+ #    ifdef DYNARMIC_ENABLE_NO_EXECUTE_SUPPORT
+-        VirtualAlloc(top_, committed_size, MEM_COMMIT, PAGE_READWRITE);
++        ASSERT_MSG(VirtualAlloc(top_ + was, committed_size - was, MEM_COMMIT, PAGE_READWRITE), "no memory for translated code: Windows error {}", GetLastError());
+ #    else
+-        VirtualAlloc(top_, committed_size, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
++        ASSERT_MSG(VirtualAlloc(top_ + was, committed_size - was, MEM_COMMIT, PAGE_EXECUTE_READWRITE), "no memory for translated code: Windows error {}", GetLastError());
+ #    endif
+     }
+ #endif
+diff --git a/src/dynarmic/backend/x64/block_of_code.h b/src/dynarmic/backend/x64/block_of_code.h
+index 7f4a851..6ae84d3 100644
+--- a/src/dynarmic/backend/x64/block_of_code.h
++++ b/src/dynarmic/backend/x64/block_of_code.h
+@@ -73,6 +73,12 @@ public:
+     size_t SpaceRemaining() const;
+     /// Ensure at least codesize bytes of code cache memory are committed at the current code_ptr.
+     void EnsureMemoryCommitted(size_t codesize);
++    /// ios-native: a file lies there up to this address, so nothing needs to be committed before it (Windows)
++    void MemoryIsThere([[maybe_unused]] const u8* end) {
++#ifdef _WIN32
++        committed_size = std::max<size_t>(committed_size, static_cast<size_t>(end - top_));
++#endif
++    }
+ 
+     /// Runs emulated code from code_ptr.
+     HaltReason RunCode(void* jit_state, CodePtr code_ptr) const;
+diff --git a/src/dynarmic/common/vma_name.h b/src/dynarmic/common/vma_name.h
+index 6e3de36..55749e5 100644
+--- a/src/dynarmic/common/vma_name.h
++++ b/src/dynarmic/common/vma_name.h
+@@ -3,6 +3,7 @@
+ // only with neighbours of the same name, and only the JIT's own few large mappings are named.
+ #pragma once
+ #include <cstddef>
++#include <cstdint>
+ #include <cstdlib>
+ #include <new>
+ #include <sys/mman.h>
+@@ -11,7 +12,7 @@ namespace Dynarmic {
+ inline void NameVma(void* p, std::size_t len, const char* name) {
+     static const bool on = [] { const char* e = std::getenv("X86SIM_A64_VMANAME"); return !(e && std::atoi(e) == 0); }();
+     if (on && p) {
+-        prctl(0x53564d41 /* PR_SET_VMA */, 0 /* PR_SET_VMA_ANON_NAME */, reinterpret_cast<unsigned long>(p), len, name);
++        prctl(0x53564d41 /* PR_SET_VMA */, 0 /* PR_SET_VMA_ANON_NAME */, reinterpret_cast<std::uintptr_t>(p), len, name);
+     }
+ }
+ 
+diff --git a/src/dynarmic/ir/ir_emitter.h b/src/dynarmic/ir/ir_emitter.h
+index f77d338..9b68863 100644
+--- a/src/dynarmic/ir/ir_emitter.h
++++ b/src/dynarmic/ir/ir_emitter.h
+@@ -5,6 +5,7 @@
+ 
+ #pragma once
+ 
++#include <vector>
+ #include <mcl/stdint.hpp>
+ 
+ #include "dynarmic/ir/acc_type.h"
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index b5d1564..115dac9 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -142,7 +142,7 @@ target_compile_definitions(dynarmic_tests PRIVATE FMT_USE_USER_DEFINED_LITERALS=
+ add_test(dynarmic_tests dynarmic_tests --durations yes)
+ 
+ # x86Sim: differential codegen test (tests/A64/x86sim_diff.cpp): the same random cases on two builds print the same hashes
+-if ("A64" IN_LIST DYNARMIC_FRONTENDS)
++if ("A64" IN_LIST DYNARMIC_FRONTENDS AND NOT WIN32)
+     add_executable(dynarmic_x86sim_diff
+         A64/x86sim_diff.cpp
+         fuzz_util.cpp

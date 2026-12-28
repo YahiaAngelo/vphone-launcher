@@ -1,0 +1,48 @@
+name: 'Slow, or needs too much'
+description: 'Low frame rate, stutter, a busy processor, too much memory or disk space'
+title: '[Speed] '
+labels: [performance]
+body:
+  - type: dropdown
+    id: system
+    attributes:
+      label: 'Your system'
+      options:
+        - 'Windows 11'
+        - 'Windows 10'
+        - 'Omarchy or Arch Linux'
+        - 'Another Linux'
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 'What is it about?'
+      options:
+        - 'Frame rate or stutter'
+        - 'Processor'
+        - 'Memory'
+        - 'Disk space'
+        - 'How long the start takes'
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 'What do you see, and when?'
+      description: 'Numbers help: the memory shown for the device, and how many devices were on. Is it better some minutes after the start?'
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: |
+        Run `ios report` in a terminal and paste what it prints: your PC, graphics card and devices, and the last lines of the device's log. Your user name is taken out, but read it through before you send it.
+        On Windows, if `ios` is not found: `& "$env:LOCALAPPDATA\Programs\vPhone Launcher\ios.cmd" report` in PowerShell.
+      render: text
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Please do not attach anything of Apple's (iOS files, `.ipsw`, `Xcode.xip`, SDKs), or an app that you may not share.

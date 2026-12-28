@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.dylib binary
+*.xz binary
+*.png binary
+tools/autolock/autolock binary

@@ -1,0 +1,22 @@
+// check make N > cases; qemu-aarch64 -cpu max arm < cases > answers; check test cases answers: src/half.h against the reference
+#include "../../src/half.h"
+#include <cstdio>
+#include <map>
+#include <string>
+#include <vector>
+using namespace half; struct Case { u32 insn, nzcv; u64 x1; Vec v[4]; }; struct Ans { u64 x0, nzcv; Vec v0; };
+struct Regs { Case c; u64 x0 = 0; u32 f; u64 x(u32 n) { return n == 1 ? c.x1 : n == 0 ? x0 : 0; } void setx(u32, u64 v) { x0 = v; } Vec v(u32 n) { return c.v[n & 3]; } void setv(u32, const Vec &w) { c.v[0] = w; } u32 nzcv() { return f; } void setnzcv(u32 w) { f = w; } };
+static u64 s = 88172645463325252ull; static u64 rnd() { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return s * 0x2545f4914f6cdd1dull; }
+static u16 num() { static const u16 k[] = {0, 0x8000, 0x3c00, 0xbc00, 0x7c00, 0xfc00, 0x7e00, 0x7d01, 0xfe12, 1, 0x3ff, 0x400, 0x7bff, 0xfbff, 0x3800, 0x4100, 0xc100, 0xff, 0x100, 0x200}; return rnd() % 3 ? (u16)rnd() : k[rnd() % 20]; }
+int main(int argc, char **argv) {
+    static const struct { u32 fix, var; } G[] = {{0x1ee00000, 0x801f0000}, {0x1ec00000, 0x801ffc00}, {0x1ee04000, 0x001f8000}, {0x1ee00800, 0xf000}, {0x1fc00000 | 3 << 10, 0x208000}, {0x1ee02000, 24}, {0x1ee00400, 0xf01f}, {0x1ee00c00, 0xf000}, {0x1ee01000, 0x1fe000},
+        {0x0e400400, 0x60803800}, {0x5e400400, 0x20803800}, {0x0e780800, 0x6081f000}, {0x5e780800, 0x2081f000}, {0x0e300800, 0x4081f000}, {0x5e300800, 0x0081f000}, {0x0f000000, 0x6030f800}, {0x5f000000, 0x2030f800}, {0x0f100400, 0x600ff800}, {0x5f100400, 0x200ff800}, {0x0f00f400 | 0x800, 0x400703e0}, {0x2e408400, 0x40807800}, {0x7e008400, 0x00c00800}, {0x2e008400, 0x40c00800}, {0x0e20cc00, 0x60802000}, {0x0e809400, 0x60002c00}, {0x0f000000, 0x60f0f800}, {0x5f000000, 0x20f0f800}, {0x2e40c400, 0x40003800}};
+    if (argc > 2 && std::string(argv[1]) == "make") { const long n = atol(argv[2]); for (long i = 0; i < n;) { const auto &g = G[rnd() % (sizeof G / sizeof *G)]; Case c{}; c.insn = g.fix | (u32)(rnd() & g.var);
+            const bool scalar1 = (c.insn & 0x7f200000) == 0x1e200000, three = (c.insn & 0xff000000) == 0x1f000000; const bool noRm = (c.insn & 0x7f20fc00) == 0x1e200000 || (c.insn & 0xffe07c00) == 0x1ee04000 || (c.insn & 0xffe01fe0) == 0x1ee01000 || g.fix == 0x1ec00000 || (g.fix & 0x01ffffff) == 0x00780800 || (g.fix & 0x01ffffff) == 0x00300800 || (g.fix & 0x01f00400) == 0x01100400 || (g.fix & 0xffff) == 0xfc00; (void)scalar1; (void)three;
+            if (!noRm) c.insn = (c.insn & ~(15u << 16)) | 2 << 16; if ((g.fix & 0xffff) != 0xfc00 && (c.insn & 0xffe01fe0) != 0x1ee01000) c.insn = (c.insn & ~(31u << 5)) | 1 << 5; if (!noRm && (c.insn & 0x01000000) == 0 ) c.insn &= ~(1u << 20);
+            if ((c.insn & 0x8f000400) == 0x0f000000) { const u32 z = c.insn >> 22 & 3, op = c.insn >> 12 & 15; if ((op == 15 && !(c.insn >> 29 & 1)) || (c.insn >> 29 & 1 && z == 1 && (op & 9) == 1) || (z == 2 && op >= 13)) c.insn &= ~(1u << 20); }   // here bit 20 is the register's
+            c.nzcv = rnd() & 15; c.x1 = rnd() % 4 ? rnd() >> (rnd() % 64) : (u64)(i64)(i32)rnd(); if (rnd() & 1) c.x1 = -c.x1; for (Vec &v : c.v) for (u16 &h : v.h) h = num(); Regs r; r.c = c; r.f = c.nzcv; if (!step(c.insn, r)) continue; fwrite(&c, 80, 1, stdout); i++; } return 0; }
+    FILE *a = fopen(argv[2], "rb"), *b = fopen(argv[3], "rb"); Case c; Ans w; long n = 0, bad = 0; std::map<std::string, std::pair<long, std::string>> seen; std::map<u32, long> kinds; while (fread(&c, 80, 1, a) == 1) { if (fread(&w, 32, 1, b) != 1) { printf("the reference stopped at case %ld: %08x\n", n, c.insn); return 1; } n++; Regs r; r.c = c; r.f = c.nzcv; step(c.insn, r); kinds[c.insn]++;
+        if (r.x0 != w.x0 || r.f != w.nzcv || memcmp(&r.c.v[0], &w.v0, 16)) { bad++; char k[16], t[400]; snprintf(k, sizeof k, "%08x", c.insn & 0xffe0fc00); snprintf(t, sizeof t, "%08x x1 %lx v0 %016lx%016lx v1 %016lx%016lx v2 %016lx%016lx v3 %04x: x0 %lx %x v0 %016lx%016lx, should be %lx %lx %016lx%016lx", c.insn, c.x1, c.v[0].d[1], c.v[0].d[0], c.v[1].d[1], c.v[1].d[0], c.v[2].d[1], c.v[2].d[0], c.v[3].h[0], r.x0, r.f, r.c.v[0].d[1], r.c.v[0].d[0], w.x0, w.nzcv, w.v0.d[1], w.v0.d[0]); auto &e = seen[k]; if (!e.first++) e.second = t; } }
+    printf("%ld cases of %zu instructions, %ld wrong\n", n, kinds.size(), bad); int m = 0; for (auto &[k, e] : seen) if (m++ < 14) printf("%s x%ld %s\n", k.c_str(), e.first, e.second.c_str()); return bad != 0;
+}

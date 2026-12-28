@@ -1,0 +1,371 @@
+diff --git i/src/dynarmic/backend/x64/a64_emit_x64.h w/src/dynarmic/backend/x64/a64_emit_x64.h
+index 28f4925..38b2d75 100644
+--- i/src/dynarmic/backend/x64/a64_emit_x64.h
++++ w/src/dynarmic/backend/x64/a64_emit_x64.h
+@@ -5,6 +5,9 @@
+ 
+ #pragma once
+ 
++#include <vector>
++#include <memory>
++#include <algorithm>
+ #include <atomic>
+ 
+ #include <array>
+@@ -221,7 +224,69 @@ protected:
+ 
+     // x86Sim Load 1: flat (sorted vector) maps: ~2K fallbacks each, built once per process and only looked up; as
+     // std::map they were ~390 KB of 64-byte nodes in every process's heap (same keys, same sorted iteration order).
+-    using FallbackMap = boost::container::flat_map<std::tuple<bool, size_t, int, int>, void (*)()>;
++    // ios-native: 8 bytes an entry (the key's four small numbers packed, the thunk as a distance): 190 KB less per process.
++    class FallbackMap {
++    public:
++        using Key = std::tuple<bool, size_t, int, int>;
++        using Fn = void (*)();
++        struct Ref {
++            FallbackMap& m;
++            Key k;
++            operator Fn() const { return m.Get(k); }
++            Fn fn() const { return m.Get(k); }
++            Ref& operator=(Fn f) {
++                m.Put(k, f);
++                return *this;
++            }
++        };
++        struct iterator {
++            const FallbackMap* m;
++            size_t i;
++            std::pair<Key, Fn> operator*() const { return {Unpack(m->v[i].first), m->At(i)}; }
++            std::unique_ptr<std::pair<Key, Fn>> operator->() const { return std::make_unique<std::pair<Key, Fn>>(**this); }
++            iterator& operator++() {
++                i++;
++                return *this;
++            }
++            bool operator==(const iterator& o) const { return i == o.i; }
++        };
++        Ref operator[](const Key& k) { return {*this, k}; }
++        iterator begin() const { return {this, 0}; }
++        iterator end() const { return {this, v.size()}; }
++        iterator find(const Key& k) const {
++            const auto it = Lower(Pack(k));
++            return {this, it != v.end() && it->first == Pack(k) ? static_cast<size_t>(it - v.begin()) : v.size()};
++        }
++        void reserve(size_t n) { v.reserve(n); }
++        void shrink_to_fit() { v.shrink_to_fit(); }
++
++    private:
++        std::vector<std::pair<u32, s32>> v;  // sorted by key, in the order of the tuples
++        u64 base = 0;
++        static u32 Pack(const Key& k) { return u32(std::get<0>(k)) << 24 | u32(std::get<1>(k)) << 16 | u32(std::get<2>(k) & 255) << 8 | u32(std::get<3>(k) & 255); }
++        static Key Unpack(u32 k) { return {k >> 24 != 0, k >> 16 & 255, static_cast<int>(k >> 8 & 255), static_cast<int>(k & 255)}; }
++        std::vector<std::pair<u32, s32>>::const_iterator Lower(u32 k) const {
++            return std::lower_bound(v.begin(), v.end(), k, [](const auto& e, u32 x) { return e.first < x; });
++        }
++        Fn At(size_t i) const { return reinterpret_cast<Fn>(base + static_cast<s64>(v[i].second)); }
++        Fn Get(const Key& k) const {
++            const auto it = Lower(Pack(k));
++            return it != v.end() && it->first == Pack(k) ? At(static_cast<size_t>(it - v.begin())) : nullptr;
++        }
++        void Put(const Key& k, Fn f) {
++            if (!base) {
++                base = reinterpret_cast<u64>(f);
++            }
++            const s64 d = static_cast<s64>(reinterpret_cast<u64>(f) - base);
++            ASSERT(d == static_cast<s32>(d));
++            const auto it = v.begin() + (Lower(Pack(k)) - v.cbegin());
++            if (it != v.end() && it->first == Pack(k)) {
++                it->second = static_cast<s32>(d);
++            } else {
++                v.insert(it, {Pack(k), static_cast<s32>(d)});
++            }
++        }
++    };
+     FallbackMap read_fallbacks;
+     FallbackMap write_fallbacks;
+     FallbackMap exclusive_write_fallbacks;
+diff --git i/src/dynarmic/backend/x64/a64_emit_x64_memory.cpp w/src/dynarmic/backend/x64/a64_emit_x64_memory.cpp
+index 0cd5d94..d465cfd 100644
+--- i/src/dynarmic/backend/x64/a64_emit_x64_memory.cpp
++++ w/src/dynarmic/backend/x64/a64_emit_x64_memory.cpp
+@@ -276,7 +276,7 @@ void A64EmitX64::GenFastmemFallbacks() {
+                 }
+                 restore_except(HostLocXmmIdx(value_idx));
+                 code.ret();
+-                PerfMapRegister(read_fallbacks[std::make_tuple(ordered, 128, vaddr_idx, value_idx)], code.getCurr(), "a64_read_fallback_128");
++                PerfMapRegister(read_fallbacks[std::make_tuple(ordered, 128, vaddr_idx, value_idx)].fn(), code.getCurr(), "a64_read_fallback_128");
+ 
+                 code.align();
+                 write_fallbacks[std::make_tuple(ordered, 128, vaddr_idx, value_idx)] = code.getCurr<void (*)()>();
+@@ -295,7 +295,7 @@ void A64EmitX64::GenFastmemFallbacks() {
+                 }
+                 restore_all();
+                 code.ret();
+-                PerfMapRegister(write_fallbacks[std::make_tuple(ordered, 128, vaddr_idx, value_idx)], code.getCurr(), "a64_write_fallback_128");
++                PerfMapRegister(write_fallbacks[std::make_tuple(ordered, 128, vaddr_idx, value_idx)].fn(), code.getCurr(), "a64_write_fallback_128");
+ 
+                 code.align();
+                 exclusive_write_fallbacks[std::make_tuple(ordered, 128, vaddr_idx, value_idx)] = code.getCurr<void (*)()>();
+@@ -319,7 +319,7 @@ void A64EmitX64::GenFastmemFallbacks() {
+                 EmitPinnedLoad();
+                 restore_except(HostLoc::RAX);
+                 code.ret();
+-                PerfMapRegister(exclusive_write_fallbacks[std::make_tuple(ordered, 128, vaddr_idx, value_idx)], code.getCurr(), "a64_exclusive_write_fallback_128");
++                PerfMapRegister(exclusive_write_fallbacks[std::make_tuple(ordered, 128, vaddr_idx, value_idx)].fn(), code.getCurr(), "a64_exclusive_write_fallback_128");
+ 
+                 if (value_idx == 4 || value_idx == 15) {
+                     continue;
+@@ -345,7 +345,7 @@ void A64EmitX64::GenFastmemFallbacks() {
+                     code.ZeroExtendFrom(bitsize, Xbyak::Reg64{value_idx});
+                     code.ret();
+                     if (PerfMapEnabled()) {
+-                        PerfMapRegister(read_fallbacks[std::make_tuple(ordered, bitsize, vaddr_idx, value_idx)], code.getCurr(), fmt::format("a64_read_fallback_{}", bitsize));
++                        PerfMapRegister(read_fallbacks[std::make_tuple(ordered, bitsize, vaddr_idx, value_idx)].fn(), code.getCurr(), fmt::format("a64_read_fallback_{}", bitsize));
+                     }
+                 }
+ 
+@@ -378,7 +378,7 @@ void A64EmitX64::GenFastmemFallbacks() {
+                     restore_all();
+                     code.ret();
+                     if (PerfMapEnabled()) {
+-                        PerfMapRegister(write_fallbacks[std::make_tuple(ordered, bitsize, vaddr_idx, value_idx)], code.getCurr(), fmt::format("a64_write_fallback_{}", bitsize));
++                        PerfMapRegister(write_fallbacks[std::make_tuple(ordered, bitsize, vaddr_idx, value_idx)].fn(), code.getCurr(), fmt::format("a64_write_fallback_{}", bitsize));
+                     }
+                 }
+ 
+@@ -410,7 +410,7 @@ void A64EmitX64::GenFastmemFallbacks() {
+                     restore_except(HostLoc::RAX);
+                     code.ret();
+                     if (PerfMapEnabled()) {
+-                        PerfMapRegister(exclusive_write_fallbacks[std::make_tuple(ordered, bitsize, vaddr_idx, value_idx)], code.getCurr(), fmt::format("a64_exclusive_write_fallback_{}", bitsize));
++                        PerfMapRegister(exclusive_write_fallbacks[std::make_tuple(ordered, bitsize, vaddr_idx, value_idx)].fn(), code.getCurr(), fmt::format("a64_exclusive_write_fallback_{}", bitsize));
+                     }
+                 }
+             }
+diff --git i/src/dynarmic/backend/x64/a64_interface.cpp w/src/dynarmic/backend/x64/a64_interface.cpp
+index 0d8c2b6..82c78f5 100644
+--- i/src/dynarmic/backend/x64/a64_interface.cpp
++++ w/src/dynarmic/backend/x64/a64_interface.cpp
+@@ -129,6 +129,7 @@ struct Jit::SharedCode final {
+     Optimization::PolyfillOptions polyfill_options;
+     std::recursive_mutex& mutex() { return emitter.shared_mutex; }
+     Jit::SharedStats stats;  // under mutex()
++    std::atomic<u32*> interp_counts{nullptr};  // kept until the process ends
+     // Bumped under mutex() on every shared Invalidate/Clear so a thread that translated IR
+     // without the lock can detect a concurrent invalidation and discard that IR.
+     u64 invalidate_gen = 0;
+@@ -582,25 +583,49 @@ public:
+         if (pretranslating || l.SingleStepping() || l.PC() == conf.inline_objc_msgsend || emitter.InStaticImage(loc)) {
+             return false;  // (an AOT image block not registered yet: GetBlock's locked path registers it)
+         }
+-        auto it = interp_counts.find(loc.Value());
+-        if (it == interp_counts.end()) {
+-            // x86Sim RAM 14: blocks that ran once or twice stay here for good (a UI thread: ~500K, 12 MB of buckets
+-            // per thread in SpringBoard). Past kInterpCountsMax, forget them: one that comes back runs in the
+-            // interpreter up to interpret_threshold more times.
+-            if (interp_counts.size() >= kInterpCountsMax) {
+-                tsl::robin_map<u64, u32, PcHash>{}.swap(interp_counts);
+-            }
+-            it = interp_counts.insert({loc.Value(), 0}).first;
+-        }
+-        if (it.value() >= conf.interpret_threshold) {
++        u32& e = InterpCount(loc.Value());
++        if ((e & 15) >= conf.interpret_threshold) {
+             if (translating) {
+-                interp_counts.erase(it);
++                e = 0;
+             }
+             return false;
+         }
+-        it.value()++;
++        e++;
+         return true;
+     }
++    // How often this thread interpreted a block: 32 KB per thread (it was a hash table that kept every block that ran
++    // once: 400 KB per thread). Sets of four: a new block takes the place of the one that ran least, so a block that
++    // is warm keeps its count however many cold ones pass. Entry: 28 bits of the location's hash, then the count.
++    static constexpr size_t kInterpSets = 2048;
++    std::unique_ptr<u32, decltype(&std::free)> interp_counts{nullptr, &std::free};
++    u32& InterpCount(u64 loc) {
++        // ios-native: one table for all threads that share translations (a count lost to a race only delays a translation).
++        u32* counts = conf.shared_translations ? shared->interp_counts.load(std::memory_order_acquire) : interp_counts.get();
++        if (!counts) {
++            counts = static_cast<u32*>(std::calloc(kInterpSets * 4, sizeof(u32)));
++            u32* was = nullptr;
++            if (!conf.shared_translations) {
++                interp_counts.reset(counts);
++            } else if (!shared->interp_counts.compare_exchange_strong(was, counts, std::memory_order_acq_rel)) {
++                std::free(counts);
++                counts = was;
++            }
++        }
++        const u64 h = loc * 0x9E3779B97F4A7C15ull;
++        const u32 tag = static_cast<u32>(h >> 32) & ~15u;
++        u32* const set = counts + ((h >> 21) & (kInterpSets - 1)) * 4;
++        u32* least = set;
++        for (u32* e = set; e < set + 4; e++) {
++            if ((*e & ~15u) == tag && *e) {
++                return *e;
++            }
++            if ((*e & 15) < (*least & 15)) {
++                least = e;
++            }
++        }
++        *least = tag;
++        return *least;
++    }
+     CodePtr InterpStub() {
+         CodePtr stub = shared->interp_stub.load(std::memory_order_acquire);
+         if (!stub) {
+@@ -643,7 +668,7 @@ public:
+             insns_run = insns_run + n;
+             const IR::LocationDescriptor next = GetCurrentLocation();
+             if (r == InterpStop::Unsupported) {
+-                interp_counts[next.Value()] = static_cast<u32>(conf.interpret_threshold);
++                InterpCount(next.Value()) |= 15;  // (at least the threshold)
+                 __atomic_fetch_add(&shared->stats.interp_unsupported, 1, __ATOMIC_RELAXED);
+                 break;
+             }
+@@ -654,8 +679,6 @@ public:
+         __atomic_fetch_add(&shared->stats.interp_blocks, blocks_run, __ATOMIC_RELAXED);
+         __atomic_fetch_add(&shared->stats.interp_insns, insns_run, __ATOMIC_RELAXED);
+     }
+-    static constexpr size_t kInterpCountsMax = 64 * 1024;
+-    tsl::robin_map<u64, u32, PcHash> interp_counts;  // x86Sim: WantInterpret
+     sigjmp_buf* interp_leave = nullptr;  // x86Sim: set while InterpretBlock runs on this Jit's innermost Run
+     bool InInterpreter() const {
+         return interp_leave != nullptr;
+diff --git i/src/dynarmic/backend/x64/emit_x64.cpp w/src/dynarmic/backend/x64/emit_x64.cpp
+index c334b77..8c08ed1 100644
+--- i/src/dynarmic/backend/x64/emit_x64.cpp
++++ w/src/dynarmic/backend/x64/emit_x64.cpp
+@@ -63,7 +63,7 @@ EmitX64::LockFreeBlockMap::Table* EmitX64::LockFreeBlockMap::Alloc(size_t n) {
+ }
+ 
+ EmitX64::LockFreeBlockMap::LockFreeBlockMap() {
+-    table.store(Alloc(size_t{1} << 14), std::memory_order_release);
++    table.store(Alloc(size_t{1} << 11), std::memory_order_release);  // ios-native: most programs hold few blocks of their own
+ }
+ 
+ EmitX64::LockFreeBlockMap::~LockFreeBlockMap() {
+diff --git i/src/dynarmic/backend/x64/emit_x64_floating_point.cpp w/src/dynarmic/backend/x64/emit_x64_floating_point.cpp
+index 9d09e28..3c5240b 100644
+--- i/src/dynarmic/backend/x64/emit_x64_floating_point.cpp
++++ w/src/dynarmic/backend/x64/emit_x64_floating_point.cpp
+@@ -271,12 +271,17 @@ void EmitPostProcessNaNs(BlockOfCode& code, Xbyak::Xmm result, Xbyak::Xmm op1, X
+ }
+ 
+ template<size_t fsize, typename Function>
+-void FPTwoOp(BlockOfCode& code, EmitContext& ctx, IR::Inst* inst, Function fn) {
++void FPTwoOp(BlockOfCode& code, EmitContext& ctx, IR::Inst* inst, Function fn, size_t n_scratch = 0, Xbyak::Xmm* scratch = nullptr) {
+     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+ 
+     SharedLabel end = GenSharedLabel();
+ 
+     Xbyak::Xmm result = ctx.reg_alloc.UseScratchXmm(args[0]);
++    // ios-native: fn's scratch registers, before ProcessNaN's branch: making room may store another value on the stack,
++    // and the way of a NaN jumps over what comes after the branch (that value was lost).
++    for (size_t i = 0; i < n_scratch; i++) {
++        scratch[i] = ctx.reg_alloc.ScratchXmm();
++    }
+ 
+     if (!ctx.FPCR().DN() && !ctx.HasOptimization(OptimizationFlag::Unsafe_InaccurateNaN)) {
+         end = ProcessNaN<fsize>(code, ctx, result);
+@@ -1078,16 +1083,15 @@ static void EmitFPRound(BlockOfCode& code, EmitContext& ctx, IR::Inst* inst, siz
+     // x86Sim Speed 34: every mode inline (FRINTA / FRINTX were software calls); see emit_x64_frint.h.
+     (void)round_imm;
+     if (fsize != 16 && code.HasHostFeature(HostFeature::SSE41) && (fsize == 32 || code.HasHostFeature(HostFeature::SSE42))) {
++        std::array<Xbyak::Xmm, 2> scratch;
+         if (fsize == 64) {
+             FPTwoOp<64>(code, ctx, inst, [&](Xbyak::Xmm result) {
+-                const Xbyak::Xmm a = ctx.reg_alloc.ScratchXmm(), b = ctx.reg_alloc.ScratchXmm();
+-                EmitFrint<64, false>(code, result, a, b, rounding_mode, exact);
+-            });
++                EmitFrint<64, false>(code, result, scratch[0], scratch[1], rounding_mode, exact);
++            }, 2, scratch.data());
+         } else {
+             FPTwoOp<32>(code, ctx, inst, [&](Xbyak::Xmm result) {
+-                const Xbyak::Xmm a = ctx.reg_alloc.ScratchXmm(), b = ctx.reg_alloc.ScratchXmm();
+-                EmitFrint<32, false>(code, result, a, b, rounding_mode, exact);
+-            });
++                EmitFrint<32, false>(code, result, scratch[0], scratch[1], rounding_mode, exact);
++            }, 2, scratch.data());
+         }
+ 
+         return;
+diff --git i/src/dynarmic/backend/x64/emit_x64_memory.cpp.inc w/src/dynarmic/backend/x64/emit_x64_memory.cpp.inc
+index 617a9a0..4e623b5 100644
+--- i/src/dynarmic/backend/x64/emit_x64_memory.cpp.inc
++++ w/src/dynarmic/backend/x64/emit_x64_memory.cpp.inc
+@@ -121,7 +121,7 @@ void AxxEmitX64::EmitMemoryRead(AxxEmitContext& ctx, IR::Inst* inst) {
+     const Xbyak::Reg64 vaddr = ctx.reg_alloc.UseGpr(args[1]);
+     const int value_idx = bitsize == 128 ? ctx.reg_alloc.ScratchXmm().getIdx() : ctx.reg_alloc.ScratchGpr().getIdx();
+ 
+-    const auto wrapped_fn = read_fallbacks[std::make_tuple(ordered, bitsize, vaddr.getIdx(), value_idx)];
++    void (*const wrapped_fn)() = read_fallbacks[std::make_tuple(ordered, bitsize, vaddr.getIdx(), value_idx)];
+ 
+     SharedLabel abort = GenSharedLabel(), end = GenSharedLabel();
+     bool end_bound = false;
+@@ -232,7 +232,7 @@ void AxxEmitX64::EmitMemoryWrite(AxxEmitContext& ctx, IR::Inst* inst) {
+         disp = 0;
+     }
+ 
+-    const auto wrapped_fn = write_fallbacks[std::make_tuple(ordered, bitsize, vaddr.getIdx(), value_idx)];
++    void (*const wrapped_fn)() = write_fallbacks[std::make_tuple(ordered, bitsize, vaddr.getIdx(), value_idx)];
+ 
+     SharedLabel abort = GenSharedLabel(), end = GenSharedLabel();
+     bool end_bound = false;
+@@ -428,7 +428,7 @@ void AxxEmitX64::EmitExclusiveReadMemoryInline(AxxEmitContext& ctx, IR::Inst* in
+     const Xbyak::Reg64 tmp = ctx.reg_alloc.ScratchGpr();
+     const Xbyak::Reg64 tmp2 = ctx.reg_alloc.ScratchGpr();
+ 
+-    const auto wrapped_fn = read_fallbacks[std::make_tuple(ordered, bitsize, vaddr.getIdx(), value_idx)];
++    void (*const wrapped_fn)() = read_fallbacks[std::make_tuple(ordered, bitsize, vaddr.getIdx(), value_idx)];
+ 
+     EmitExclusiveLock(code, conf, tmp, tmp2.cvt32());
+ 
+@@ -508,7 +508,7 @@ void AxxEmitX64::EmitExclusiveWriteMemoryInline(AxxEmitContext& ctx, IR::Inst* i
+     const Xbyak::Reg32 status = ctx.reg_alloc.ScratchGpr().cvt32();
+     const Xbyak::Reg64 tmp = ctx.reg_alloc.ScratchGpr();
+ 
+-    const auto wrapped_fn = exclusive_write_fallbacks[std::make_tuple(ordered, bitsize, vaddr.getIdx(), value.getIdx())];
++    void (*const wrapped_fn)() = exclusive_write_fallbacks[std::make_tuple(ordered, bitsize, vaddr.getIdx(), value.getIdx())];
+ 
+     EmitExclusiveLock(code, conf, tmp, eax);
+ 
+diff --git i/tests/A64/a64.cpp w/tests/A64/a64.cpp
+index f0e77d9..4c7339d 100644
+--- i/tests/A64/a64.cpp
++++ w/tests/A64/a64.cpp
+@@ -2537,3 +2537,32 @@ TEST_CASE("A64: SQABS", "[a64]") {
+     CHECK(jit.GetVector(13) == Vector{0x763E4B7043BC0AC5, 0x5FDD5D671D399E2});
+     CHECK(FP::FPSR{(uint32_t)jit.GetRegister(13)}.QC() == 0);
+ }
++
++TEST_CASE("A64: FRINT of a NaN keeps the other registers", "[a64]") {
++    // ios-native: with every host register in use, room for FRINT's scratch registers was made after the branch for a NaN:
++    // the way of a NaN jumped over the store of the value that had to leave its register.
++    for (const u32 frint : {0x1e24c000u, 0x1e64c000u}) {  // FRINTP Sd, Sn / FRINTP Dd, Dn
++        for (u32 live = 8; live <= 20; live++) {
++            A64TestEnv env;
++            A64::Jit jit{A64::UserConfig{.callbacks = &env}};
++            for (u32 i = 0; i < live; i++) {
++                env.code_mem.emplace_back(0x4ea08400 | i << 16 | i << 5 | i);  // ADD Vi.4S, Vi.4S, Vi.4S
++            }
++            env.code_mem.emplace_back(frint | 30 << 5 | 31);
++            for (u32 i = 0; i < live; i++) {
++                env.code_mem.emplace_back(0x4ea08400 | i << 16 | i << 5 | i);
++            }
++            env.code_mem.emplace_back(0x14000000);  // B .
++            for (u32 i = 0; i < live; i++) {
++                jit.SetVector(i, {u64{0x0000000100000001} * (i + 1), u64{0x0000000100000001} * (i + 1)});
++            }
++            jit.SetVector(30, frint == 0x1e24c000u ? Vector{0x7fc00001, 0} : Vector{0x7ff8000000000001, 0});
++            jit.SetPC(0);
++            env.ticks_left = env.code_mem.size();
++            jit.Run();
++            for (u32 i = 0; i < live; i++) {
++                REQUIRE(jit.GetVector(i) == Vector{u64{0x0000000400000004} * (i + 1), u64{0x0000000400000004} * (i + 1)});
++            }
++        }
++    }
++}

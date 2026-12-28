@@ -1,0 +1,16 @@
+name: 'Idea'
+description: 'Something you miss'
+title: '[Idea] '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 'What would you like to do?'
+      description: 'What you want to reach is more useful to us than how it could look.'
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: 'How do you do it now?'

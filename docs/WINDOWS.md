@@ -1,0 +1,310 @@
+# The Windows port
+
+The program runs on Windows 11 (x86-64), native, without WSL or a virtual machine at run time, from one code base with Linux. How to start it is in the [README](INSTALL.md#windows). This page is the port's notebook: the first plan, what was measured, what is done and what is open. Where the table's Windows column differs from what follows it, the later text is right. Read `docs/HOW-IT-WORKS.md` and `docs/DEVELOPING.md` first.
+
+## What the engine leans on
+
+The engine is about 3,500 (long) lines of C++ in `src/`. Guest addresses are host addresses, and every iPhone program is an operating system process of its own.
+
+| On Linux | Where | On Windows, to look into |
+|---|---|---|
+| Fixed addresses: programs at 0x100000000, Apple's shared cache from 0x180000000, one region that all programs share (`kShared`), all with `MAP_FIXED` | `main.cpp`, `mem.cpp`, `ipc.cpp` | `VirtualAlloc2` and `MapViewOfFile3` with placeholders. iOS pages are 16K, Windows places views on 64K borders: first prove that 16K pieces of files can be placed, privately writable and shared. Reserve the ranges before any DLL or heap lands there |
+| Futexes in memory that several processes share: about 40 places, under every lock, Mach message and event | `ipc.*`, `kq.cpp`, `threads.cpp`, `mach.cpp`, `gfx.cpp`, `gpu*.cpp` | **The hardest point.** `WaitOnAddress` works inside one process only. Put wait and wake behind one small interface first, then measure candidates (keyed events, named events or semaphores by address) |
+| Signals: a fault is an iOS exception, and one thread interrupts another | `main.cpp`, `proc.cpp`, `kq.cpp` | Vectored exception handling; `SuspendThread` or special user APCs |
+| `execve` of itself for a new program, process groups, exit codes, pid namespaces | `proc.cpp`, `main.cpp` | `CreateProcess` with handed-down handles, job objects, an own table of process numbers |
+| Reading and writing another program's memory | `mach.cpp`, `debug.cpp` | `ReadProcessMemory`, `WriteProcessMemory` |
+| epoll, eventfd, pidfd | `kq.cpp`, `gpuhost.cpp` | Completion ports or one waiting thread; note that `kq.cpp` answers iOS's kqueue |
+| `/proc/self/maps` and others | several | `VirtualQueryEx`, process functions |
+| A POSIX file system | `files.cpp`, `kern.cpp` | iOS needs upper and lower case kept apart, symbolic links, owners and modes, extended attributes, deleting open files. NTFS can do most (case per folder, POSIX delete); the rest needs a side table |
+| Private copies of files | `FICLONE` in `kern.cpp`, `clone()` in `ios` | ReFS/Dev Drive block cloning; otherwise plain copies |
+| Network through `passt` in a namespace | `net.cpp`, `netpath.cpp` | Winsock directly |
+| The app and the tools read `/proc`, cgroups and Unix sockets, and run `ps`-like tools | `ios`, `app/src/phone.cpp` | Windows has Unix sockets for C; Python on Windows may not offer them |
+| Setup: bash, FUSE (`apfs-fuse`, `aeafs`) | `firmware/` | `apfs-fuse`'s library can be read without mounting. vphone-windows has an own reader and writer |
+
+Portable already, in the main: the translator (dynarmic has a Windows back end; our changes are in `dynarmic.patch`), the answers to Mach, IOKit and the GPU driver, reims-vgpu and metal2vulkan (Vulkan; both have been
+made to work on Windows by vphone-windows), and the app's QML. The translation image (`src/aot.cpp`) assumes that `iosrun` lies at the same address every time: address randomisation has to be off for it.
+
+## What was measured
+
+On one PC: Windows 11 26H2 (build 26300), i7-14700K, 64 GB. `tools/windows/build.sh` fetches the tools (llvm-mingw's clang and lld, CMake, Ninja; no administrator rights) and builds and tests dynarmic; with `probes` it runs the three programs behind this list.
+
+**dynarmic** at the version of `build.sh`: its Windows back end had stopped compiling, because the fork calls Linux directly in some 60 places. `src/windows/posix` answers those calls, `dynarmic.windows.patch` has the rest. All 115
+tests pass. The fork's 32-bit front end is broken on every system and is left out, as in our own build. Not covered yet: faults inside translated code of the engine, `tests/A64/x86sim_diff`.
+
+**The shared translation image** (`src/aot.cpp`) works on Windows too. The place for translated code is held as a placeholder at the address that Linux uses, and the image's file takes the place of its first part (`posix_code_place` and `code_file` in `src/windows/posix/posix.cpp`). Windows would count a view that may be written as promised memory, 400 MB in each program; so the image can only be read and run, and 64 KB of it become a program's own at its first write there. `image()` in `tools/windows/ios.py` does what `aot.sh` does: start a phone with `IOSRUN_TRAIN=folder`, use the usual apps, then make the list and the image from the notes (3.4 million blocks, 36 s). `ios start` makes the image anew when the engine is another one. No address of a Windows library is in the image, so it should stay good after a restart of Windows; that restart itself is not tested yet.
+
+Measured on an i7-14700K, the same phone and the same movements (three apps opened, lists and home screen moved), one run each, without and with the image: start 70 s and 31 s; the programs' own memory in RAM 11.7 GB (343 programs) and 4.1 GB (332); gaps between two pictures over 25 ms 174 and 33, over 50 ms 132 and 14. The shared region comes on top, about 1 GB. A steady drag in Settings gives 116 to 123 pictures a second, 110 to 120 before. `ios devices` and the app now show what is in RAM and no longer what Windows has only reserved.
+
+**Halting and exact time.** Two things made the phone slower than on Linux. A program that iOS suspends was halted only in one thread, so a hundred suspended programs went on working; now Windows halts the whole program (`stop` in `spawn.cpp`), but never while it holds a lock that others share: at rest the programs use 0.2 cores instead of 5. And waits for files with an end (`epoll_wait`, `poll`) measured it with a counter that moves every 15.6 ms, so iOS's display ticked late: now they are right to about a millisecond, and animations come every 8.5 ms instead of every 15 (half of the gaps are shorter). `posixtest` checks both.
+`dynarmic.patch` also mends a mistake of the fork, on every system: `FRINT*` of a NaN, when the registers are full, lost the value of an unrelated register (`FPTwoOp` in `emit_x64_floating_point.cpp`). A test for it is in the patch; it fails on Linux and Windows without the change.
+
+**Places in memory.** 16K pieces work, at any 16K (even 4K) address and file offset: `VirtualAlloc2` with a placeholder, `VirtualFree` to cut it, `MapViewOfFile3` to fill it. Microsoft's documentation says so too: the 64K rule does not hold for placeholders.
+
+- Private writable copies (`PAGE_WRITECOPY`), shared pieces between processes, and changes of protection behave as on Linux. A piece costs about 2 us to place and 1 us to take away.
+- The addresses are not free by themselves: in 7 of 100 starts Windows had put the stack or its own tables of the new program between 0x100000000 and 0x1000000000, before the program's first instruction and before its parent can reserve
+  anything. Linked with `--disable-high-entropy-va` this happened in none of 3000 starts, and in none of 3000 with a fixed address for the program itself (`--disable-dynamicbase --image-base=0x6f0000000000`), which `aot.cpp` wants anyway.
+- A replacement takes two steps, and another thread can look into the hole between them. A fault handler that waits and tries again hides it (tested). System calls that are given such an address fail instead: they do not reach the handler.
+- Ordinary memory can be cut anywhere. A view of a file cannot: around a hole it has to be placed again, and the pages that were written copied. Windows tells which ones those are.
+- A view ends where the file ends; the rest of its last 16K is ordinary memory.
+- Windows counts memory when it is promised, not when it is used. `MAP_NORESERVE` has no equal: the 16 GB region is reserved (counts nothing) and gets its memory in pieces (about 1.3 us for 64K).
+- A mapped file can be deleted the POSIX way, but not shortened.
+
+**Waiting.** Round trip between two programs, in microseconds:
+
+| | two processes | two threads |
+|---|---|---|
+| `WaitOnAddress` | does not work | 0.3 |
+| Keyed events, `NtAlertThreadByThreadId` | do not work | 5, 3 to 5 |
+| Inherited events, semaphores | 4 to 5 | 4 to 5 |
+| A list of waiters in shared memory, one event for each thread | 4 to 5 | 5 |
+| The same, looking at the value for a moment before sleeping | 0.07 | 0.07 |
+
+The list is the choice. A wake when nobody waits, the most frequent case, costs 5 ns and no system call. The first version hung when a process was killed at the wrong moment; so a waiter's entry says whether it was woken and the event only makes it look, and
+the list of a dead process is made anew. That passed 5 runs with 960000 locked steps by 24 threads in 4 processes, and with 150 processes killed in the middle of it. Limits of a wait are 15 ms coarse unless a high-resolution timer waits beside the event (2 ms took 2.3 ms).
+
+## The platform layer (a proposal)
+
+`src/os.h` names what the engine needs, `src/os_linux.cpp` and `src/os_windows.cpp` do it; no Linux or Windows header in any other file at the end. On Linux each function is the call that stands there today.
+
+| Part | Functions, roughly | Windows |
+|---|---|---|
+| Memory | `os_map` (nothing, a file, the shared region; may replace or not), `os_unmap`, `os_protect`, `os_forget`, `os_query` | A table of the pieces in each process, under one lock; holes hidden by the fault handler; large ranges get memory at first touch |
+| Memory for a system call | `os_reachable(address, size)` before Windows gets a guest address | Touches it first. Linux: nothing |
+| Waiting | `os_wait(address, value, limit)`, `os_wake(address, n)`, `os_break_wait(thread)` for signals | The list above, for all waits of the phone. The shared region's lock is built on it |
+| Processes | `os_spawn`, `os_become` (exec), `os_kill`, `os_on_exit`, `os_read`, `os_write` | Always our own `CreateProcess`, which hands down the events. The phone's process numbers come from the shared region, so that exec can be a new Windows process with the old number. Who sees a process end clears its waits |
+| Faults and interruptions | `os_on_fault`, `os_interrupt(thread)` | Vectored handler; `SuspendThread` and a changed context, only while the thread is in translated code |
+| Files | `os_open`, `os_stat`, names, owners, links | Folders with case kept apart, POSIX delete; owners, modes and attributes in a stream beside the file. To be tested on its own first |
+
+The order: waiting first (the smallest and best separated: `ipc.cpp` already has `futex_wait` and `futex_wake`), then memory, then what the first program needs of faults and files, then processes.
+
+Done: waiting and the shared region's lock (`src/os.h`, both systems). `tools/checks/ostest.cpp` tests them alike on both, without a phone: `tools/windows/build.sh os`, and `tools/windows/linuxcheck.sh`, which also builds the Linux
+engine and dynarmic's tests in WSL (for development only). A phone has not been started on Linux with it yet. Still direct: the futex calls of the app (`app/src/phone.cpp`) and of `tools/view`. Two differences remain on Windows: a signal does not end
+a wait yet (`EINTR`), and a killed holder of the shared lock is noticed by its process number, which Windows may have given to another program in the meantime (whoever sees a process end has to free the lock as well).
+
+Done: memory (`os_map` and the functions after it). `tools/checks/memtest.cpp` makes thousands of random changes on both systems and compares every page with a model. How Windows does it stands in `src/os_windows.cpp`; what is
+different from Linux there: ordinary memory is promised at the first touch, in chunks of 64K, so a system call must be given its addresses through `os_reachable` (the engine's own calls do not do that yet); a hole in a private view of a
+file copies the written parts, 64K at a time; memory of the shared region that is given back is emptied but stays with the region, since Windows cannot take back a part of a section. Pieces of the region that are mapped elsewhere are promised
+whole, also if hardly used. Not tested: the region joined from a second process, very many pieces, and memory running out. The debugger asks `os_maps` what lies where. Still direct: the crash report's look at memory.
+
+On Linux the engine with both parts runs real iPhone programs of iOS 26.6.2 (`df`, `vm_stat` and others, in WSL), with the same output as before the change; no whole phone was started with it yet. For the port a small part of a system is enough:
+`bin`, `sbin`, `etc`, `usr/bin`, `usr/lib`, `usr/libexec` and the library cache, 5.3 GB, read out of the .ipsw with `aeafs` and `apfsfuse` in WSL. The smallest program, `/usr/bin/truncate` without arguments, prints its usage after some 1000
+calls of about 45 kinds: files (`open`, `openat`, `stat`, `fcntl`, `pread`, `getattrlist`), memory, `sysctl`, a few Mach calls, no other process.
+
+Done: files, and the first iPhone programs on Windows. Unlike the table above says, the engine keeps Linux's file calls, and `src/windows/posix` answers them (so nothing changes on Linux): `linux.h` has the names with Linux's numbers, `files.cpp` its own table
+of open files on NTFS, `process.cpp` text, signals and faults, `missing.cpp` what is not there yet (`IOSRUN_MISSING=1` says what a program asked for). Paths are `/c/Users/...`. Attributes and unusual rights are streams of a file, links are
+those of WSL. `tools/checks/posixtest.cpp` checks these calls alike on both systems. `tools/windows/build.sh engine` makes `build/win/iosrun.exe`; `tools/windows/programs.sh` runs 19 programs of iOS 26.6.2 from `systems/mini` and compares them with the Linux build in
+WSL: 18 say the same and end alike, `ifconfig` lists what each side has. `truncate` takes 0.17 s. Three things differed and are solved: translated code has to lie high in memory, as its patches are sized for that; tagged addresses go through dynarmic's Linux fault handler; and
+Windows keeps an interrupted thread's vector registers right below its stack pointer, so what a handler pushes there is pushed afterwards.
+
+Done: processes. `src/windows/posix/spawn.cpp` has a table that all programs of a phone share: a program keeps its number there when it turns into another one (`exec`), which is a new process for Windows. Without `fork`, the engine plans what the child would do to
+itself (`Plan` in `linux.h`, used in `start()` of `src/proc.cpp`); open files go along as inherited handles. Signals reach other processes through an event, and a chosen thread through Windows' `QueueUserAPC2`; they end a wait. `tools/procprobe` (for the phone, no SDK)
+starts programs in the ways iOS does, and says the same on both systems, also 24 times at once.
+
+Done: waiting for many files at once, and local sockets (`src/windows/posix/events.cpp`). Pipes and sockets are Windows' named pipes, so that Windows itself tells when the last holder of an end has gone. A socket's data
+goes in messages with a small head; files go along as a description, and their handles wait with the first process of the phone, which outlives the others. A bound name is a file with the name of a mailbox in its stream `ios.socket`.
+`epoll` lets Windows ring for what can be read, and looks every 5 ms for room to write. Process 1 is a program of its own; it gets the children of programs that have ended, and all end when the program that started it does.
+`tools/checks/posixtest.cpp` and `tools/procprobe` (also as process 1, with `IOSRUN_INIT=1`) say the same on both systems. With the small system `/sbin/launchd` stops at its first task, on Linux too.
+
+Done: the whole phone starts. `tools/windows/send.py` (in WSL, from the mounted images) and `tools/windows/unpack.cpp` put a complete iOS 26.6.2 on NTFS, in folders that keep upper and lower case apart (`owncase.cpp`; Windows allows that where WSL is
+installed), and `tools/windows/phone.sh SECONDS` starts it: after 20 seconds 126 programs run, with 5.4 GB in use and 9.5 GB promised. The writable parts of the library cache are only to be read at first, and a chunk becomes the program's own at the first write:
+else each program promises 250 MB more. A job of Windows limits the memory of the whole phone (`IOSRUN_MEMORY`, in GB; three quarters of the RAM in the scripts here): what is promised, not what is used, and at the limit Windows gives error 1455, as if the PC had no more. With 24 GB the first start ended early, and later `backboardd` did.
+
+Windows counts all memory that is promised, used or not, and refuses more at the limit (RAM and page file). A program of the phone costs about 40 MB of it: the shared region is mapped in pieces of 64 MB when they are needed (all of it cost every program 33 MB in tables), and the translator starts with 4 MB for its code, not 16. A phone after its first start has some 300 programs and is promised about 20 GB. A request that Windows refuses is in run.log with its error number.
+
+`tools/windows/window.sh [SECONDS [PICTURE.bmp]]` shows the phone's display in a window: the Apple logo and the bar of the first start, which iOS draws without the GPU. The mouse is a finger, the Home key the home button. The first start takes about 13 minutes, later ones two to the lock screen. `tools/windows/ask.sh` looks into the running phone: its programs (`ps`), their system log (`logs NAMES`), a program started inside it (`in NAME PROGRAM`: as a child of the phone's first process, so that it gets the shared handles), auto-lock (`autolock [SECONDS]`, off on a new phone).
+
+Done: the GPU process. `tools/windows/build.sh gpu` makes `build/win/lib/reims_vgpu_c.dll` from the same versions of reims-vgpu and metal2vulkan as on Linux, with a Rust of its own under `third/win/rust`. `reims-vgpu.windows.patch` and
+`metal2vulkan.windows.patch` hold what Windows needs: most of it is from vphone-windows' copies of both libraries (commits 25ea7b9a, 43237754, 3eedec33, 5c359d72 and 33a2d55a, 6d009457), the rest is ours: descriptors that cannot exist (`fd.rs`), so that the
+Linux-only ways compile and are never taken; memory that is only reserved gets pages before a driver imports it; and `rvg_dirty_answered_by`, where the engine says which pages were written, in the place of KVM. Linux builds both libraries without the patches.
+The driver of a graphics card does not wait for memory to be made at the first touch, so the engine makes what it shows the GPU ready beforehand (`map` in `gpu.cpp`). The system in `systems/full` now also has what `firmware/finish.sh` adds; the driver bundle and
+the helpers were fetched with the functions of `firmware/setup.py` in WSL. Tried with a GeForce RTX 4080 SUPER only.
+
+Done: the network. `src/windows/posix/inet.cpp` makes the one that `pasta` makes on Linux: en0 with 10.0.2.15, a router and a name server, DHCP and ARP answers, IPv4 only, `IOSRUN_INTERNET=0` for none. What goes out is an ordinary socket of the PC's. What stays inside
+uses addresses of the phone's own in 127.0.0.0/8, so that 127.0.0.1 in the phone is not the PC's. A service of the PC's that listens on every address answers there as well; so nothing is sent inside unless one of the phone's sockets is bound at exactly that address, which costs a look at Windows' table of sockets.
+`tools/checks/nettest.cpp` checks the way out and that the PC's services on 127.0.0.1, ::1, 10.0.2.2 and 10.0.2.15 cannot be reached. Differences from Linux: programs of the PC can reach what listens inside the phone; a packet device hears only ARP answers; a port that a program of the PC's holds for itself alone
+is taken in the phone too; a datagram socket that goes from inside to outside gets a new port. As on Linux, the PC's address in its own network is an address like any other: what the PC offers to its network, the phone reaches there.
+
+Begun: the app. `tools/windows/build.sh app` gets Qt and builds `build/app/vphone.exe`; `ios start` starts a phone and it. What it needs of the system is in `app/src/system_linux.cpp` (moved there from `phone.cpp`, not changed) and `app/src/system_windows.cpp`. It shows and drives a phone that runs already,
+drawn by the graphics card. Windows has no way to clean up after a program that ends while it sleeps in the phone's list of sleepers, so the app looks for a new picture every two milliseconds while they come, else every ten. 
+
+Begun: the `ios` command (`ios.cmd`). What it does otherwise here is in `tools/windows/ios.py`, which it reads last: processes, the phone's sockets (`build/win/view.exe relay` goes between, as they are the engine's own), the time zone, starting and ending. A phone's folder is in `devices/`, its system in `systems/`, as on Linux.
+`ios setup` works without WSL, FUSE or administrator rights: `tools/windows/setup.py` takes the place of a few functions of `firmware/setup.py`. The decryption is one header for both systems (`firmware/aea.h`; `aea_windows.h` asks bcrypt and
+winhttp where Linux asks OpenSSL and curl). `tools/windows/apple.cpp` reads the image with the library of apfs-fuse, in eight programs at once, each passing its share of the files to an `unpack.exe`. iOS 26.6.2 out of the .ipsw takes 6 min 40 s
+(before the folders' rights were divided among the programs too) and 23 GB. NTFS cannot share blocks, so a second iOS version costs its full size. `ios create` and `ios delete` go through `view copy` and `view erase` (`tools/windows/disk.cpp`),
+which keep owners, rights and links and never follow a link. `ios run` takes an .app or .ipa: installed in 4 s, tapped, closed and removed.
+
+`ios debug` works with an .app or .ipa, with `--attach` and with `--window`. Without Swift installed it is LLVM's own lldb, which knows no Swift: `p` and `po` take C and Objective-C only. lldb speaks to a port on 127.0.0.1, and `view relay` passes that on
+to the program's socket. A running program is asked to let the debugger in with `view join`, which borrows the phone's table of processes from it. Tried with a small Objective-C app: start, step, breakpoints, a call, interrupt, end.
+
+The app's window creates, starts, stops and deletes a phone here; its "Download" and "Use a file" buttons were not tried, only `ios setup` itself. `VPHONE_TEST=NAME` opens a second window, apart from the one that may be open.
+
+## Project folders
+
+`ios run` and `ios debug` of a folder with an `xtool.yml` need three things once. There is no xtool for Windows itself, so `tools/windows/project.py` does its steps, with Swift for Windows; no WSL.
+
+How to set them up: [Developing apps](APPS.md#on-windows). They are Swift with what it needs of Microsoft, the iPhone SDK out of Xcode's `.xip` (`tools/windows/sdk.py`, 15 seconds, into `sdk/`; it is Apple's: never in this repository or a package), and xtool's OpenAppleMacros (`tools/windows/build.sh macros`, MIT), without which only code that uses `#Preview`, `@Model` or `#Predicate` does not build.
+
+An Xcode project becomes such a folder first, in its `xtool/xcode` (`tools/xcode.py`, for both systems). What Apple's `actool` does is in `tools/car.py`, which writes `Assets.car`, and `tools/draw.py`, which draws PDF, SVG and `.icon` files. `tools/checks/Xcode` is a project with a bit of everything: `ios run tools/checks/Xcode` must print `XCODE OK`.
+
+It links with the LLVM of `third/win`: the linker that comes with Swift for Windows refuses iOS. With Swift installed `ios debug` uses Swift's own lldb. lldb must not read more than 16 KB at once, a page of iOS: `p` failed with 64.
+
+Tried with Xcode 27.2 and Swift 6.4.4: both `examples/`, and a project with SwiftData, `@Model`, `#Predicate`, `@Entry`, `#Preview`, a package from GitHub, a resource and a widget extension. The very first build takes a minute and a half, as Swift compiles Apple's frameworks (kept in `sdk/modules`, for all projects with the same lowest iOS version), the next project 5 to 10 s, a change 2 s. A crash is shown with functions and lines; `v`, `p` and `po` know Swift. Not tried: the widget on the home screen, binary frameworks, FoundationModels' macros.
+
+lldb ends at a check of its own when it compiles Swift's standard library out of Apple's interface, so `ios debug` hands it what the app's build made of it (`sdk/lldb`). PerfTest `--release` here: 3089 ms in all (sieve 70, sort 713, dict 98, JSON 916, alloc 370, strings 691, mandelbrot 205 and 26).
+
+## Still open
+
+`BackgroundShortcutRunner` (Shortcuts) ends in the background with "object cannot be nil (key: WFLinkEntityContentPropertyUserInfoEnumMetadata)" from WorkflowKit, and
+Reminders ended once in 8 openings with an exception under AppIntents; causes unknown, not compared with Linux.
+
+A thread's own current folder (`pthread_chdir_np`, system calls 348 and 349) needs `unshare(CLONE_FS)`, which was missing here: all threads shared one, so `searchd` mixed up the files of its indexes and ended at most starts. `posixtest` checks it now.
+
+Short waits: Windows ends a program's waits with its clock's ticks, every 15.6 ms, and the engine waits for the graphics card in steps of 20 microseconds. `usleep` and `nanosleep` use a timer of the fine kind now (half a millisecond), and every program of the phone asks for ticks of a millisecond, for the other waits.
+
+Still open there: `/proc` (state and processor time of a process, `/proc/self/maps`), a descriptor taken out of another process is written but was never tried, the position in a file and the count of an `eventfd` are not shared
+between processes, `poll` looks once a millisecond, `sigwait` and `sigsuspend` were never tried, a file in a socket whose reader never takes it stays open until the phone ends, names that differ only in case, a wait for a file lock looks again every few milliseconds and does not notice two that wait for each other, and `std::filesystem` in the engine with `/c/...` paths.
+On Linux too: a signal with a handler does not cut `usleep` short in the phone, as `procprobe` shows (2e00; a real iPhone ought to say 2d00); `getppid` goes on naming a parent that has ended, where a real iPhone says 1; `csfdiagnose` with the small system now and then
+ends with an exception at 0x18369530c (4 of 48 runs on Linux, 12 of 48 on Windows), cause unknown.
+
+Not known yet: how the translation image is shared, how fast a new process is with everything in it, and what antivirus does to it.
+
+## Tested on Linux
+
+On December 27 and 28, 2026, for release 0.1.0, same PC (Omarchy, i7-14700K, RTX 4080 SUPER), with new phones: iPhone Duo (iOS 27.1) and iPhone 16 (26.6.2). Compared with `d70a9e8` where something failed.
+
+| | |
+|---|---|
+| Closing idle programs | 10 minutes of use on two phones: no app closed while in use, no restart of the home screen. Usual limit: 4.5 GB, 94 programs ended, none twice. 3 GB limit: mostly 3 GB, 4.7 at the start, 653 ended, none more than 4 times |
+| Stopping threads | `THREADS OK`; breakpoint, `process interrupt`, `thread list`, `continue`, detach |
+| Speed against `d70a9e8` | The same: PerfTest 2995 (old), 3047 (new), 3007 and 3064 ms (package); Settings scrolls with 115 to 119 frames a second, before 116 to 119 |
+| Xcode projects | `XCODE OK`, the widget on the Home Screen, `ios debug` with a breakpoint, the same with `--release`. Ice Cubes builds unchanged and runs: its timeline with pictures, without an account |
+| Files, network | `FILES OK`; Safari loads pages, `mDNSResponder` is quiet at rest |
+| The app | Colours in light and dark, output of an .ipa and of a file that is none, "Change…" for the folder and back |
+| Commands | `report` without name or email, `tap X Y 2`, an .ipa with a 32-bit part, an address field, the script of `docs/APPS.md` |
+| The package | Checksum, install, a new device, `examples/Hello`, `tools/checks/Xcode`, uninstall, all in an empty home folder. The iOS systems came from the checkout |
+| Not tried | Setting up a system from nothing (too little disk space), the Visual Studio Code task, a Duo that is folded on the lock screen |
+
+Wrong and changed:
+
+- Safari loaded no page on iOS 27.1 (older than these changes): `mDNSResponder` waited for `wifip2pd`, which ends at once without Wi-Fi. It is no longer started (`no_radio` in `ios`, `RADIOS` in `tools/services.py`).
+- A third phone stayed at the Apple logo on a busy PC: `ios` and the app asked it again and again without waiting for the answer (`ready` in `ios`, `askPrefs` in `app/src/phone.cpp`).
+- xtool builds in a new way from Swift 6.4 on. That left out a widget's code, and stopped at packages with an image catalog, for want of Apple's `actool`. It is now told of Swift 6.3 and takes its older way, the one that Windows uses (`build` in `ios`). Swift says that this way will be removed one day.
+- Projects with packages from the internet did not build: xtool does not hand on the list of versions (`Package.resolved`).
+- `@Model` and `#Predicate` did not build: xtool 1.27 still brings an OpenAppleMacros without them. `ios run` now fetches 1.5.0 once (`swiftdata` in `ios`).
+- The installed program could neither build projects nor start a new device: `install.sh` left out files of `tools/`.
+- `ios url` right after a start tries again, and a device that does not answer gives one line.
+
+Seen and left: `logd` once used a full core (1 of some 15 starts); `PridePosterExtension` stops in a new Duo's first starts; in the first half minute after a start, installing an app can take 30 s; the status bar's clock can disappear in Safari, as on Windows.
+
+### The first round
+
+On December 26, 2026, this branch on Omarchy (Linux 7.3, i7-14700K, RTX 4080 SUPER), with new phones: iPhone 16 (iOS 26.6.2) and iPhone Duo (27.1). What failed was tried on `master` as well, on the same PC, with new phones.
+
+| | |
+|---|---|
+| Checks | All 8 programs of `tools/checks/checks.sh`, `ostest`, `memtest`, `posixtest` 987 of 987. `dispprobe` hung once in the first run, while the PC was compiling, and never in about 65 more |
+| Start | 5.4 s for the iPhone 16 once prepared; the first start after a change of the engine 25 to 85 s |
+| Commands | `start`, `stop`, `shot`, `tap`, `home`, `open` by name and by id, `url`, `set`, `fold`, `create`, `delete` |
+| The app | Its buttons, a click in the phone, settings, "New device" with its models, two phones at once. The suggested name on the setup page was not tried, nor were keys |
+| `ios run`, crash report | With the real xtool; `crash(at:)  HelloApp.swift:21` |
+| `ios debug`, `--attach` | Breakpoint by line, stack, detach |
+| Speed | PerfTest 2991 ms: sieve 69, sort 672, dict 88, JSON 885, alloc 373, strings 669, mandelbrot 204 and 31 |
+| Smoothness, memory | Settings scrolls with 118 frames a second. 4 to 6 GB for a phone |
+| Safari | Pages, also after 75 s in the background |
+| `cloudd` | No crash |
+
+Two things were wrong and are changed: `build.sh` took the new `dynarmic.patch` only in a fresh checkout, so an old one kept the old translator; and a Duo that was unfolded when it stopped started with a black screen (`refold` in `ios`; to be tried on Windows too).
+
+Not Windows' doing, `master` has them too: `BackgroundShortcutRunner`, `Reminders` (once), `linkd`, `analyticsd` (three times in a phone's first start), `ContactsCoreSpotlightExtension` and the Duo's `PridePosterExtension` stop, the GPU refuses 8
+commands in a new Duo's first start, and Wikipedia's headings are now and then cut to one letter.
+
+Video in Safari does not play. On `master` the player goes on loading; here Apple's decoder in `videocodecd` starts and crashes, as on Windows, and the screen is black until Home is pressed.
+
+Not tested: `ios setup` from an .ipsw (no room on the disk), sound (nothing in the engine plays any).
+
+## A good order
+
+1. (Done, but for Qt.) A native build tool chain (clang and lld with CMake; Qt 6 with its own kit). Dynarmic builds and its tests pass.
+2. (Done.) Two throwaway programs that answer the two open questions: 16K pieces at fixed addresses, and waiting on shared memory across processes with its speed. The design depends on the answers, so do these before porting anything.
+3. A thin platform layer (`src/os_linux.cpp`, `src/os_windows.cpp`): memory, waiting, processes, faults, files. Move Linux behind it first, in small steps that change nothing there.
+4. (Done.) One iPhone program that prints a line and ends. Then the test programs of `tools/checks`.
+5. `launchd` and the services, then the picture (`gfx.cpp`), then the GPU, then the app window.
+6. `ios setup` last (done).
+
+A `long` of 32 bits and `%lx` in the logs are the usual traps: the code uses `u64` with `%lx` in many places.
+
+## What to keep
+
+- The names, commands and window are the same on both systems. Linux must go on working after every change: work on the branch `windows`, not on `master`.
+- No file of Apple's and no ready-made file of vphone-cli's in the repository, in its history or in a package. `systems/`, `devices/` and `cache/` stay out of git.
+- [vphone-windows](https://github.com/atomsprout/vphone-windows) runs the whole iOS in QEMU on Windows and has solved things we need too (reims-vgpu and metal2vulkan on Windows, shared views, packaging without WSL). Read its license
+  before taking code from it; ideas are free.
+
+## Known to be open, on Linux too
+
+The battery icon is empty; a switched-off screen keeps its last picture in the window; two helpers of iOS 26 stop now and then (`BackgroundShortcutRunner`, `ContactsCoreSpotlightExtension`); the package needs a new C library (2.43); iPhones other than
+the Duo (iOS 27.1) and the 16 (iOS 26.6.2) are untested.
+
+## Tried again on Windows
+
+December 26, 2026, on the PC above (iPhone 16, iOS 26.6.2). What had been done on Linux since the last test here, and what came of it:
+
+| What | Result |
+|---|---|
+| Build | The app did not build: `os_of` stood in a part for Linux. Fixed. The new `setup_runs` compiled and works |
+| Start of a phone from before | 86 s once, then as before |
+| Settings' icons | All there, Battery too |
+| `ios turn` | Safari turns to both sides, whole picture, touches in the right place, 118 pictures a second. Settings and the home screen of an iPhone stay upright. A phone that was stopped while turned starts upright. The frame in the app turns |
+| `ios setup` | A second one is refused, and the app shows the one that runs in a terminal |
+
+Not tried: a saved picture and a video while turned, two phones at once with this version, an unfolded iPhone Duo.
+
+`ios open` right after `ios start` can take half a minute: iOS then does not answer the helper for some 25 seconds, once. A touch does not end it. Whether it is so on Linux is not known.
+
+Also known, on Linux too: with a device turned sideways, glass (such as Safari's bar) shows blurred shapes that do not belong there, because iOS reads its background through a second, unturned view of the same picture. An unfolded iPhone Duo
+cannot be turned. The battery at the top of the screen is empty, as the device list has none. iPad: several apps side by side were not tried.
+
+### For release 0.1.0
+
+On December 27, 2026, the packaged program (unpacked, not installed) with what Linux had changed, on Windows 11 (i7-14700K, RTX 4080 SUPER, 64 GB), with test phones: iPhone 16 (26.6.2) and new iPhone Duos (27.1).
+
+| | |
+|---|---|
+| Safari | Pages on both; on the Duo folded and unfolded. A system from before loses `wifip2pd` at its next start |
+| The app's look | Light, dark and like the system; the title bar goes along, and the choice is kept |
+| Several phones | Three new Duos started one after the other with the app open and 20 busy threads beside them: all came to the lock screen, the third, in its first start, only after 3 to 4 minutes. Its second start under the same load took 137 s, without the load 120 s. One phone alone: 52 to 74 s, on either model |
+| Commands | `ios open` for a device that is off gives one line; `ios url` right after a start opens the page, after about 30 s |
+| Projects | `examples/Hello`, `XCODE OK` with and without `--release`, and the release build's widget on the Home Screen |
+
+Changed: when a phone did not answer in time, `ios start` could print Python's "Exception ignored ... Invalid argument" although all was well (`Pipe` in `tools/windows/ios.py`).
+
+## The installer
+
+`tools/windows/package.sh` makes `dist/vPhone-Launcher-VERSION-x86_64-setup.exe` (76 MB) and a `.zip` of the same from what `tools/windows/build.sh` built (gpu, engine, app, setup, macros). It takes some two and a half minutes, most of
+them for compressing. `tools/checks/noapple.sh` has to pass on it.
+
+- `installer.nsi` is the installer, for NSIS 3.11, which package.sh gets. For one user, without administrator rights, in `AppData\Local\Programs\vPhone Launcher`. Silent: `/S /D=FOLDER` (`/D` last, without quotes).
+- An update runs the old version's uninstaller with `/UPDATE` first. That deletes exactly the files on its own list, so nothing else in the folder is touched. It is refused, with exit code 3, while a phone or the app runs.
+- `installed.py` does what the installer's language cannot: `PATH`, looking whether something runs, and deleting phones, which `view.exe` has to do.
+- The package has Python (the embeddable one), the parts of Qt that the app imports, and LLVM's linker for `ios run`. The debugger is Swift's, so it needs Swift for Windows, as building projects does.
+- It is not signed. Windows warns before it until it is, or until many people have run it.
+
+Game recorders and overlays (OBS, Overwolf, RivaTuner, Steam) are loaded by Windows into every program that uses Vulkan. Together with a window that opens at the same moment they crashed the app at its very first start, when it asks for a graphics
+card. So `vphone.exe --has-vulkan`, a process of its own, asks now, and there and in the engine these recorders are switched off by the variables that they have for it.
+
+Tested: installing, updating and uninstalling silently, in a folder with a space and an accent; `PATH` is as before afterwards; a phone on the installed engine; phones in a folder with accents (for that, `src/windows/utf8.manifest` makes
+arguments, variables and names UTF-8 in the engine's programs). Not tested: a PC without developer tools, Windows 10, graphics cards of AMD and Intel, the installer's pages by hand.
+
+To test on Linux again, small changes: the app's folder button ("Change...", now through `link_folder` and `unlink_folder`), `Phones::root()`, and `ios` finding its data as before.
+
+## Memory: 15 GB after ten minutes in the installed program
+
+A phone of the installed program took 15.7 GB, one of the project folder 4.8 GB, with about as many programs of iOS. Two reasons:
+
+1. The translated code that all programs share (`aot/system.a64`) was never made there: `iosrun` ended with c0000005, as `env_or` (`src/mem.cpp`) made a string of `getenv("HOME")`, and Windows has no `HOME`. Git Bash sets one, so every
+   test from a terminal passed. Each program then translated iOS for itself, 34 MB instead of 13. **Test what the app starts without `HOME`** (`env -u HOME ...`).
+2. Nothing ever ended. launchd tells the kernel which programs may end when they are not busy (`proc_info` call 8), runningboardd puts apps and widgets into bands (`memorystatus_control` 2). The engine now keeps both, and a thread of launchd's
+   (`keep_small`, `src/proc.cpp`) ends idle ones, the longest idle first, once the phone has more than 3 GB, 4.5 on Linux (`os_budget`; `IOSRUN_BUDGET`, in GB, 0 for never; `IOSRUN_IDLE=1` tells in `run.log`). With 3 GB: 114 programs ended, none came back and had to be
+   ended again, Settings, Safari, Notes and Calendar went on. The graphics process and the shared memory are not in the sum.
+
+This is shared code (`os_used` is the part for each system): **test on Linux again** that a phone runs for some minutes, and with `IOSRUN_BUDGET=3`.

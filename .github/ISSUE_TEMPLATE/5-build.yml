@@ -1,0 +1,53 @@
+name: 'Building or debugging an app'
+description: 'ios run, ios debug, Xcode projects, Swift packages, or setting up Swift and the iPhone SDK'
+title: '[Build] '
+labels: [build]
+body:
+  - type: dropdown
+    id: system
+    attributes:
+      label: 'Your system'
+      options:
+        - 'Windows 11'
+        - 'Windows 10'
+        - 'Omarchy or Arch Linux'
+        - 'Another Linux'
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 'What do you build?'
+      options:
+        - 'An Xcode project'
+        - 'A Swift package with an xtool.yml'
+        - 'Nothing yet: I am setting up Swift or the SDK'
+        - 'I am debugging'
+    validations:
+      required: true
+  - type: input
+    id: project
+    attributes:
+      label: 'Project'
+      description: 'If it is public, a link lets us try it.'
+  - type: textarea
+    id: output
+    attributes:
+      label: 'What the command prints'
+      description: 'From the command to the error. For an Xcode project, the line "Left out" matters too.'
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: |
+        Run `ios report` in a terminal and paste what it prints: your PC, graphics card and devices, and the last lines of the device's log. Your user name is taken out, but read it through before you send it.
+        On Windows, if `ios` is not found: `& "$env:LOCALAPPDATA\Programs\vPhone Launcher\ios.cmd" report` in PowerShell.
+      render: text
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Please do not attach anything of Apple's (iOS files, `.ipsw`, `Xcode.xip`, SDKs), or an app that you may not share.

@@ -1,0 +1,1869 @@
+E	4294967552	IORegistryEntry	Root		0
+V	OSKernelCPUSubtype	47	<integer size="32">0xffffffffc0000002</integer>
+V	OSKernelCPUType	38	<integer size="32">0x100000c</integer>
+E	4294967646	IOPlatformExpertDevice	@BOARD@		30
+P	IOService	4294967552
+P	IODeviceTree	4294967552
+N	IODeviceTree	device-tree	
+@root@
+V	platform-name	57	<data>dnJlc2VhcmNoMQAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</data>
+V	name	29	<data>ZGV2aWNlLXRyZWUA</data>
+V	region-info	57	<data>RC9BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</data>
+V	IOPlatformSerialNumber	29	<string>IOSNATIVE001</string>
+V	mlb-serial-number	57	<data>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</data>
+V	model-number	57	<data>Vk0wMDAxAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</data>
+V	device_type	25	<data>Ym9vdHJvbQA=</data>
+V	IOPlatformUUID	53	<string>512E2CD6-BF8C-5D47-86CC-013714874FB4</string>
+E	4294967647	IODTNVRAM	options		30
+P	IOService	4294967646
+P	IODeviceTree	4294967646
+N	IODeviceTree	options	
+V	StartupMute	17	<data>MQ==</data>
+V	fm-spstatus	17	<data>Tk8=</data>
+V	com.apple.System.rtc-offset	37	<data>MHhmZmZmZmZmZmZmZmZlODIy</data>
+V	user_language_enum	17	<data>OQ==</data>
+V	fm-activation-locked	17	<data>Tk8=</data>
+V	boot-args	17	<string></string>
+V	auto-boot	21	<data>dHJ1ZQ==</data>
+V	fm-locktype	17	<data>MA==</data>
+E	4294967648	IODTNVRAMDiags	IODTNVRAMDiags		30
+P	IOService	4294967647
+E	4294967649	IODTNVRAMPlatformNotifier	IODTNVRAMPlatformNotifier		30
+P	IOService	4294967647
+E	4294967650	IODTNVRAMVariables	options-common		30
+P	IOService	4294967647
+E	4294967651	AppleVirtualPlatformARMPE	AppleVirtualPlatformARMPE		30
+P	IOService	4294967646
+E	4294967655	IOSystemStateNotification	IOSystemStateNotification		30
+P	IOService	4294967651
+E	4294967656	IOPMrootDomain	IOPMrootDomain		30
+P	IOService	4294967651
+P	IOPower	4294967658
+N	IOPower	IOPMrootDomain	
+V	IOSleepSupported	7	<true/>
+V	Standby Enabled	8	<false/>
+V	DriverPMAssertionsDetailed	411	<array><dict><key>Assertions</key><integer size="64">0x1</integer><key>ModifiedTime</key><integer size="64">0x6b2be632000edd04</integer><key>Owner</key><string>com.apple.pci.hostBridge.preventSleep</string><key>RegistryEntryID</key><integer ID="0" size="64">0x0</integer><key>CreatedTime</key><integer IDREF="0"/><key>Level</key><integer IDREF="0"/><key>ID</key><integer size="64">0x1f4</integer></dict></array>
+V	System Capabilities	32	<integer size="64">0xf</integer>
+V	IOPowerManagement	356	<dict><key>ChildrenPowerState</key><integer size="32">0x0</integer><key>DevicePowerState</key><integer ID="0" size="32">0x4</integer><key>CurrentPowerState</key><integer ID="1" size="64">0x4</integer><key>CapabilityFlags</key><integer size="64">0x2</integer><key>MaxPowerState</key><integer IDREF="1"/><key>DriverPowerState</key><integer IDREF="0"/></dict>
+V	SystemPowerProfileOverrideDict	13	<dict></dict>
+V	Supported Features	13	<dict></dict>
+V	IOUserClientClass	37	<string>RootDomainUserClient</string>
+V	IOAppPowerStateInterest	46	<string>IOCommand is not serializable</string>
+V	IOPriorityPowerStateInterest	46	<string>IOCommand is not serializable</string>
+V	IOGeneralInterest	46	<string>IOCommand is not serializable</string>
+V	System Idle Milliseconds	34	<integer size="32">0x3e8</integer>
+V	BootSessionUUID	53	<string>3C13D6EF-53C5-47AA-8790-309C4D76A0D6</string>
+V	System Idle Seconds	32	<integer size="32">0x1</integer>
+V	IOPMUserIsActive	7	<true/>
+V	DriverPMAssertions	32	<integer size="64">0x0</integer>
+E	4294967657	IORootParent	IORootParent		0
+P	IOService	4294967656
+P	IOPower	4294967552
+N	IOPower	IORootParent	
+E	4294967677	IOPlatformDevice	cpu0	0	30
+P	IOService	4294967651
+P	IODeviceTree	4294967694
+N	IODeviceTree	cpu0	0
+V	name	21	<data>Y3B1MAA=</data>
+V	compatible	25	<data>QVJNLHY4AA==</data>
+V	device_type	21	<data>Y3B1AA==</data>
+E	4294967679	AppleARMCPU	AppleARMCPU		0
+P	IOService	4294967677
+E	4294967678	IOPlatformDevice	cpu1	1	30
+P	IOService	4294967651
+P	IODeviceTree	4294967694
+N	IODeviceTree	cpu1	1
+V	name	21	<data>Y3B1MQA=</data>
+V	compatible	25	<data>QVJNLHY4AA==</data>
+V	device_type	21	<data>Y3B1AA==</data>
+E	4294967681	AppleARMCPU	AppleARMCPU		0
+P	IOService	4294967678
+E	4294967680	IOPlatformDevice	cpu2	2	30
+P	IOService	4294967651
+P	IODeviceTree	4294967694
+N	IODeviceTree	cpu2	2
+V	name	21	<data>Y3B1MgA=</data>
+V	compatible	25	<data>QVJNLHY4AA==</data>
+V	device_type	21	<data>Y3B1AA==</data>
+E	4294967683	AppleARMCPU	AppleARMCPU		0
+P	IOService	4294967680
+E	4294967682	IOPlatformDevice	cpu3	3	30
+P	IOService	4294967651
+P	IODeviceTree	4294967694
+N	IODeviceTree	cpu3	3
+V	name	21	<data>Y3B1MwA=</data>
+V	compatible	25	<data>QVJNLHY4AA==</data>
+V	device_type	21	<data>Y3B1AA==</data>
+E	4294967685	AppleARMCPU	AppleARMCPU		0
+P	IOService	4294967682
+E	4294967684	IOPlatformDevice	cpu4	4	30
+P	IOService	4294967651
+P	IODeviceTree	4294967694
+N	IODeviceTree	cpu4	4
+V	name	21	<data>Y3B1NAA=</data>
+V	compatible	25	<data>QVJNLHY4AA==</data>
+V	device_type	21	<data>Y3B1AA==</data>
+E	4294967708	AppleARMCPU	AppleARMCPU		0
+P	IOService	4294967684
+E	4294967686	IOPlatformDevice	cpu5	5	30
+P	IOService	4294967651
+P	IODeviceTree	4294967694
+N	IODeviceTree	cpu5	5
+V	name	21	<data>Y3B1NQA=</data>
+V	compatible	25	<data>QVJNLHY4AA==</data>
+V	device_type	21	<data>Y3B1AA==</data>
+E	4294967709	AppleARMCPU	AppleARMCPU		0
+P	IOService	4294967686
+E	4294967687	IOPlatformDevice	cpu6	6	30
+P	IOService	4294967651
+P	IODeviceTree	4294967694
+N	IODeviceTree	cpu6	6
+V	name	21	<data>Y3B1NgA=</data>
+V	compatible	25	<data>QVJNLHY4AA==</data>
+V	device_type	21	<data>Y3B1AA==</data>
+E	4294967710	AppleARMCPU	AppleARMCPU		0
+P	IOService	4294967687
+E	4294967688	IOPlatformDevice	cpu7	7	30
+P	IOService	4294967651
+P	IODeviceTree	4294967694
+N	IODeviceTree	cpu7	7
+V	name	21	<data>Y3B1NwA=</data>
+V	compatible	25	<data>QVJNLHY4AA==</data>
+V	device_type	21	<data>Y3B1AA==</data>
+E	4294967689	AppleARMCPU	AppleARMCPU		0
+P	IOService	4294967688
+E	4294967690	IOPlatformDevice	buttons		30
+P	IOService	4294967651
+P	IODeviceTree	4294967646
+N	IODeviceTree	buttons	
+V	home-button-type	21	<data>AgAAAA==</data>
+V	name	25	<data>YnV0dG9ucwA=</data>
+E	4294967692	AppleM68Buttons	AppleM68Buttons		30
+P	IOService	4294967690
+P	IOPower	4294967711
+N	IOPower	AppleM68Buttons	
+V	Built-In	7	<true/>
+V	DeviceUsagePairs	140	<array><dict><key>DeviceUsagePage</key><integer size="32">0xb</integer><key>DeviceUsage</key><integer size="32">0x1</integer></dict></array>
+V	HIDServiceSupport	7	<true/>
+V	PressCountUsagePairs	51	<array><integer size="32">0xc0040</integer></array>
+V	VendorID	32	<integer size="32">0x0</integer>
+V	IOCFPlugInTypes	221	<dict><key>7DDEECA8-A7B4-11DA-8A0E-0014519758EF</key><string>IOHIDFamily.kext/PlugIns/IOHIDLib.plugin</string><key>FA12FA38-6F1A-11D4-BA0C-0005028F18D5</key><string>IOHIDFamily.kext/PlugIns/IOHIDLib.plugin</string></dict>
+V	LocationID	32	<integer size="32">0x0</integer>
+V	ProductID	32	<integer size="32">0x0</integer>
+V	PrimaryUsage	32	<integer size="32">0x1</integer>
+V	ReportInterval	35	<integer size="32">0x36b0</integer>
+V	PrimaryUsagePage	32	<integer size="32">0xb</integer>
+V	HIDEventServiceProperties	621	<dict><key>TripleTapTimeout</key><integer ID="0" size="64">0x0</integer><key>LogLevel</key><integer size="32">0x6</integer><key>BatchInterval</key><integer size="32">0x1</integer><key>LongPressTimeout</key><integer IDREF="0"/><key>PreserveTimestamp</key><true/><key>TapTrackingEnabled</key><integer IDREF="0"/><key>PressCountTrackingEnabled</key><integer IDREF="0"/><key>MotionEventRestricted</key><false/><key>PressCountDoublePressTimeout</key><integer IDREF="0"/><key>PressCountTriplePressTimeout</key><integer IDREF="0"/><key>DoubleTapTimeout</key><integer IDREF="0"/><key>DeviceOpenedByEventSystem</key><true/></dict>
+E	4294967691	IOPlatformDevice	filesystems		30
+P	IOService	4294967651
+P	IODeviceTree	4294967646
+N	IODeviceTree	filesystems	
+V	name	29	<data>ZmlsZXN5c3RlbXMA</data>
+V	e-apfs	21	<data>AQAAAA==</data>
+E	4294967693	IOPlatformDevice	machine-timeouts		30
+P	IOService	4294967651
+P	IODeviceTree	4294967646
+N	IODeviceTree	machine-timeouts	
+V	name	37	<data>bWFjaGluZS10aW1lb3V0cwA=</data>
+E	4294967694	IOPlatformDevice	cpus		30
+P	IOService	4294967651
+P	IODeviceTree	4294967646
+N	IODeviceTree	cpus	
+V	name	21	<data>Y3B1cwA=</data>
+E	4294967695	IOPlatformDevice	pmgr		30
+P	IOService	4294967651
+P	IODeviceTree	4294967646
+N	IODeviceTree	pmgr	
+V	compatible	25	<data>QVJNLHBzY2kA</data>
+V	name	21	<data>cG1ncgA=</data>
+E	4294967697	ApplePSCI	ApplePSCI		30
+P	IOService	4294967695
+E	4294967696	IOPlatformDevice	arm-io		30
+P	IOService	4294967651
+P	IODeviceTree	4294967646
+N	IODeviceTree	arm-io	
+V	compatible	37	<data>YXJtLWlvLHZtYXBwbGUxAA==</data>
+V	soc-generation	29	<data>VlJlc2VhcmNoMQA=</data>
+V	device_type	33	<data>dnJlc2VhcmNoMS1pbwA=</data>
+V	name	25	<data>YXJtLWlvAA==</data>
+E	4294967699	AppleVirtualPlatformIO	AppleVirtualPlatformIO		0
+P	IOService	4294967696
+E	4294967712	AppleARMIODevice	aes	20220000	30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	aes	20220000
+V	compatible	29	<data>YWVzLHM4MDAwAA==</data>
+V	device_type	21	<data>YWVzAA==</data>
+V	name	21	<data>YWVzAA==</data>
+E	4294967714	AppleS8000AESAccelerator	AppleS8000AESAccelerator		30
+P	IOService	4294967712
+V	CrashReporter-ID	41	<data>CPPliFb/sY3Np/RzoZzKjRG1TAI=</data>
+E	4294967713	AppleARMIODevice	uart0	10010000	30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	uart0	10010000
+V	name	21	<data>dWFydDAA</data>
+V	compatible	29	<data>YXJtLHBsMDExAA==</data>
+E	4294967715	AppleARMIODevice	gic	0	30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	gic	0
+V	compatible	45	<data>Z2ljLHZtYXBwbGUxAEFSTSxnaWN2MwA=</data>
+V	device_type	41	<data>aW50ZXJydXB0LWNvbnRyb2xsZXIA</data>
+V	name	21	<data>Z2ljAA==</data>
+E	4294967722	AppleARMGICv3	AppleARMGICv3		30
+P	IOService	4294967715
+E	4294967721	AppleARMIODevice	avp-ctrr	20260000	30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	avp-ctrr	20260000
+V	name	25	<data>YXZwLWN0cnIA</data>
+V	compatible	25	<data>YXZwLGN0cnIA</data>
+E	4294967723	AppleARMIODevice	avp-rtc	20240000	30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	avp-rtc	20240000
+V	compatible	25	<data>YXZwLHJ0YwA=</data>
+V	name	25	<data>YXZwLXJ0YwA=</data>
+E	4294967725	AppleVirtualPlatformRTC	AppleVirtualPlatformRTC		30
+P	IOService	4294967723
+E	4294967724	AppleARMIODevice	pvpanic	10070000	30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	pvpanic	10070000
+V	compatible	37	<data>cWVtdSxwdnBhbmljLW1taW8A</data>
+V	name	25	<data>cHZwYW5pYwA=</data>
+E	4294967727	ApplePVPanicMMIO	ApplePVPanicMMIO		30
+P	IOService	4294967724
+E	4294967726	AppleARMIODevice	pcie	30000000	30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	pcie	30000000
+V	compatible	33	<data>cGNpZSx2bWFwcGxlMQA=</data>
+V	device_type	21	<data>cGNpAA==</data>
+V	name	21	<data>cGNpZQA=</data>
+E	4294967729	AppleVirtualPlatformPCIE	AppleVirtualPlatformPCIE		30
+P	IOService	4294967726
+P	IOPower	4294967753
+N	IOPower	AppleVirtualPlatformPCIE	
+E	4294967756	IOPCIDevice	pci1b36,8	0	30
+P	IOService	4294967729
+P	IODeviceTree	4294967726
+P	IOPower	4294967764
+N	IODeviceTree	pci1b36,8	0
+N	IOPower	pci1b36,8	0
+V	subsystem-vendor-id	21	<data>9BoAAA==</data>
+V	compatible	65	<data>cGNpMWFmNCwxMTAwAHBjaTFiMzYsOABwY2ljbGFzcywwNjAwMDAA</data>
+V	IOName	26	<string>pci1b36,8</string>
+V	device-id	21	<data>CAAAAA==</data>
+V	vendor-id	21	<data>NhsAAA==</data>
+V	class-code	21	<data>AAAGAA==</data>
+V	IOPCIExpressLinkCapabilities	32	<integer size="32">0x0</integer>
+V	subsystem-id	21	<data>ABEAAA==</data>
+V	name	29	<data>cGNpMWIzNiw4AA==</data>
+E	4294967758	IOPCIDevice	display	1	30
+P	IOService	4294967729
+P	IODeviceTree	4294967726
+P	IOPower	4294967765
+N	IODeviceTree	display	1
+N	IOPower	display	1
+V	class-code	21	<data>AP4DAA==</data>
+V	subsystem-vendor-id	21	<data>9BoAAA==</data>
+V	vendor-id	21	<data>axAAAA==</data>
+V	name	25	<data>ZGlzcGxheQA=</data>
+V	device-id	21	<data>ARoAAA==</data>
+V	compatible	69	<data>cGNpMWFmNCwxMTAwAHBjaTEwNmIsMWEwMQBwY2ljbGFzcywwM2ZlMDAA</data>
+V	IOPCIExpressLinkCapabilities	32	<integer size="32">0x0</integer>
+V	subsystem-id	21	<data>ABEAAA==</data>
+V	IOName	24	<string>display</string>
+E	4294967786	AppleVirtIOPCITransport	AppleVirtIOPCITransport		30
+P	IOService	4294967758
+P	IODeviceTree	4294967758
+N	IODeviceTree	AppleVirtIOPCITransport	
+E	4294967792	AppleVirtIOUSBConfiguration	AppleVirtIOUSBConfiguration		30
+P	IOService	4294967786
+E	4294967798	AppleVirtIOUSBDeviceController	AppleVirtIOUSBDeviceController	0	30
+P	IOService	4294967792
+P	IOPower	4294968114
+N	IOPower	AppleVirtIOUSBDeviceController	0
+V	IOProviderClass	44	<string>AppleVirtIOUSBConfiguration</string>
+V	DeviceDescription	1212	<dict><key>MaxPower</key><integer size="32">0xffffffffffffffff</integer><key>uniqueDeviceID</key><string>0000FE01-0000001000C0FFEE</string><key>deviceProtocol</key><integer ID="0" size="32">0x0</integer><key>productID</key><integer size="32">0x12a8</integer><key>serialNumber</key><string>0000FE010000001000C0FFEE</string><key>vendorID</key><integer size="32">0x5ac</integer><key>DefaultBcdUSBVersion</key><integer ID="1" size="32">0x210</integer><key>ConfigurationDescriptors</key><array><dict><key>Interfaces</key><array><string>AppleUSBMux</string><string>AppleUSBNCMControl</string><string>AppleUSBNCMData</string><string>AppleUSBNCMControlAux</string><string>AppleUSBNCMDataAux</string></array><key>Description</key><string>Apple Mobile Device + NCM</string></dict></array><key>deviceClass</key><integer IDREF="0"/><key>manufacturerString</key><string>Apple Inc.</string><key>BcdUSBVersion</key><integer IDREF="1"/><key>productString</key><string>iPhone Research Environment Virtual Machine</string><key>Attributes</key><integer size="32">0xc0</integer><key>MPS0</key><integer size="32">0x40</integer><key>deviceID</key><integer size="32">0x1904</integer><key>deviceSubClass</key><integer IDREF="0"/></dict>
+E	4294968100	IOUSBDeviceInterface	AppleUSBMux	0	30
+P	IOService	4294967798
+V	USBDeviceFunction	28	<string>AppleUSBMux</string>
+E	4294968105	AppleUSBDeviceMux	AppleUSBDeviceMux		30
+P	IOService	4294968100
+E	4294968101	IOUSBDeviceInterface	AppleUSBNCMControl	1	30
+P	IOService	4294967798
+V	USBDeviceFunction	35	<string>AppleUSBNCMControl</string>
+E	4294968111	AppleUSBDeviceNCMControl	AppleUSBDeviceNCMControl	1	30
+P	IOService	4294968101
+E	4294968102	IOUSBDeviceInterface	AppleUSBNCMData	2	30
+P	IOService	4294967798
+V	USBDeviceFunction	32	<string>AppleUSBNCMData</string>
+E	4294968106	AppleUSBDeviceNCMData	AppleUSBDeviceNCMData		30
+P	IOService	4294968102
+V	IOProviderClass	37	<string>IOUSBDeviceInterface</string>
+V	IOLinkStatus	32	<integer size="32">0x1</integer>
+V	IOMACAddress	21	<data>frfYxC94</data>
+V	IOFeatures	32	<integer size="32">0x0</integer>
+E	4294968113	IOEthernetInterface	en1		30
+P	IOService	4294968106
+V	IOLocation	17	<string></string>
+V	BSD Name	20	<string>en1</string>
+V	IOInterfaceType	32	<integer size="32">0x6</integer>
+V	IOPrimaryInterface	8	<false/>
+V	IOInterfaceUnit	32	<integer size="32">0x1</integer>
+V	IOInterfaceNamePrefix	19	<string>en</string>
+V	IOBuiltin	8	<false/>
+E	4294967776	IONetworkStack	IONetworkStack		30
+P	IOService	4294967653
+P	IOService	4294967810
+P	IOService	4294968112
+P	IOService	4294968113
+E	4294968103	IOUSBDeviceInterface	AppleUSBNCMControlAux	3	30
+P	IOService	4294967798
+V	USBDeviceFunction	38	<string>AppleUSBNCMControlAux</string>
+E	4294968110	AppleUSBDeviceNCMControl	AppleUSBDeviceNCMControl	3	30
+P	IOService	4294968103
+E	4294968104	IOUSBDeviceInterface	AppleUSBNCMDataAux	4	30
+P	IOService	4294967798
+V	USBDeviceFunction	35	<string>AppleUSBNCMDataAux</string>
+E	4294968107	AppleUSBDeviceNCMData	AppleUSBDeviceNCMData		30
+P	IOService	4294968104
+V	IOProviderClass	37	<string>IOUSBDeviceInterface</string>
+V	IOLinkStatus	32	<integer size="32">0x1</integer>
+V	HiddenInterface	7	<true/>
+V	IOMACAddress	21	<data>frfYxC+Y</data>
+V	SelfNamed	7	<true/>
+V	IOFeatures	32	<integer size="32">0x0</integer>
+E	4294968112	AppleUSBDeviceNCMPrivateEthernetInterface	anpi0		30
+P	IOService	4294968107
+V	IOLocation	17	<string></string>
+V	BSD Name	22	<string>anpi0</string>
+V	IOInterfaceType	32	<integer size="32">0x6</integer>
+V	IOPrimaryInterface	8	<false/>
+V	IOInterfaceUnit	32	<integer size="32">0x0</integer>
+V	IOInterfaceNamePrefix	21	<string>anpi</string>
+V	IOBuiltin	8	<false/>
+E	4294967759	IOPCIDevice	ethernet	2	30
+P	IOService	4294967729
+P	IODeviceTree	4294967726
+P	IOPower	4294967766
+N	IODeviceTree	ethernet	2
+N	IOPower	ethernet	2
+V	class-code	21	<data>AAACAA==</data>
+V	subsystem-vendor-id	21	<data>9BoAAA==</data>
+V	vendor-id	21	<data>9BoAAA==</data>
+V	name	25	<data>ZXRoZXJuZXQA</data>
+V	device-id	21	<data>QRAAAA==</data>
+V	compatible	69	<data>cGNpMWFmNCwxMTAwAHBjaTFhZjQsMTA0MQBwY2ljbGFzcywwMjAwMDAA</data>
+V	IOPCIExpressLinkCapabilities	32	<integer size="32">0x0</integer>
+V	subsystem-id	21	<data>ABEAAA==</data>
+V	IOName	25	<string>ethernet</string>
+E	4294967790	AppleVirtIOPCITransport	AppleVirtIOPCITransport		30
+P	IOService	4294967759
+P	IODeviceTree	4294967759
+N	IODeviceTree	AppleVirtIOPCITransport	
+E	4294967794	AppleVirtIONetwork	AppleVirtIONetwork		30
+P	IOService	4294967790
+V	IOLinkStatus	32	<integer size="32">0x3</integer>
+V	IOMACAddress	21	<data>UlQAEjRW</data>
+V	IOFeatures	32	<integer size="32">0x8</integer>
+E	4294967810	IOEthernetInterface	en0		30
+P	IOService	4294967794
+V	IOLocation	17	<string></string>
+V	BSD Name	20	<string>en0</string>
+V	IOInterfaceType	32	<integer size="32">0x6</integer>
+V	IOPrimaryInterface	7	<true/>
+V	IOInterfaceUnit	32	<integer size="32">0x0</integer>
+V	IOInterfaceNamePrefix	19	<string>en</string>
+V	IOBuiltin	7	<true/>
+E	4294967813	IOKernelDebugger	IOKernelDebugger		30
+P	IOService	4294967794
+E	4294967760	IOPCIDevice	pci1b36,d	3	30
+P	IOService	4294967729
+P	IODeviceTree	4294967726
+P	IOPower	4294967767
+N	IODeviceTree	pci1b36,d	3
+N	IOPower	pci1b36,d	3
+V	class-code	21	<data>MAMMAA==</data>
+V	subsystem-vendor-id	21	<data>9BoAAA==</data>
+V	vendor-id	21	<data>NhsAAA==</data>
+V	name	29	<data>cGNpMWIzNixkAA==</data>
+V	device-id	21	<data>DQAAAA==</data>
+V	compatible	65	<data>cGNpMWFmNCwxMTAwAHBjaTFiMzYsZABwY2ljbGFzcywwYzAzMzAA</data>
+V	IOPCIExpressLinkCapabilities	34	<integer size="32">0x411</integer>
+V	subsystem-id	21	<data>ABEAAA==</data>
+V	IOPCIExpressCapabilities	33	<integer size="32">0x92</integer>
+V	IOName	26	<string>pci1b36,d</string>
+E	4294967788	AppleUSBXHCIPCI	AppleUSBXHCIPCI	03000000	30
+P	IOService	4294967760
+P	IOPower	4294967799
+P	IOUSB	4294967552
+N	IOPower	AppleUSBXHCIPCI	03000000
+N	IOUSB	AppleUSBXHCIPCI	03000000
+E	4294967807	AppleUSB20XHCIPort	AppleUSB20XHCIPort	03500000	30
+P	IOService	4294967788
+P	IOPower	4294967814
+N	IOPower	AppleUSB20XHCIPort	03500000
+E	4294967894	IOUSBHostDevice	QEMU USB Keyboard	03500000	30
+P	IOService	4294967807
+P	IOPower	4294967895
+P	IOUSB	4294967788
+N	IOPower	QEMU USB Keyboard	03500000
+N	IOUSB	QEMU USB Keyboard	03500000
+V	sessionID	38	<integer size="64">0x3d4f444</integer>
+V	USBSpeed	32	<integer size="32">0x3</integer>
+V	UsbLinkSpeed	39	<integer size="64">0x1c9c3800</integer>
+V	idProduct	32	<integer size="32">0x1</integer>
+V	iManufacturer	32	<integer size="32">0x1</integer>
+V	bDeviceClass	32	<integer size="32">0x0</integer>
+V	IOPowerManagement	336	<dict><key>PowerOverrideOn</key><true/><key>DevicePowerState</key><integer size="32">0x2</integer><key>CurrentPowerState</key><integer ID="0" size="64">0x2</integer><key>CapabilityFlags</key><integer size="64">0x8000</integer><key>MaxPowerState</key><integer IDREF="0"/><key>DriverPowerState</key><integer size="32">0x0</integer></dict>
+V	bcdDevice	32	<integer size="32">0x0</integer>
+V	bMaxPacketSize0	33	<integer size="32">0x40</integer>
+V	iProduct	32	<integer size="32">0x5</integer>
+V	iSerialNumber	32	<integer size="32">0xc</integer>
+V	bNumConfigurations	32	<integer size="32">0x1</integer>
+V	UsbDeviceSignature	57	<data>JwYBAAAANjgyODQtMDAwMDowMDowMy4wLTEAAAADAQE=</data>
+V	USB Product Name	34	<string>QEMU USB Keyboard</string>
+V	locationID	38	<integer size="32">0x3500000</integer>
+V	bDeviceSubClass	32	<integer size="32">0x0</integer>
+V	bcdUSB	34	<integer size="32">0x200</integer>
+V	kUSBSerialNumberString	37	<string>68284-0000:00:03.0-1</string>
+V	USB Address	32	<integer size="32">0x2</integer>
+V	IOCFPlugInTypes	121	<dict><key>9dc7b780-9ec0-11d4-a54f-000a27052861</key><string>IOUSBHostFamily.kext/PlugIns/IOUSBLib.bundle</string></dict>
+V	kUSBCurrentConfiguration	32	<integer size="32">0x1</integer>
+V	bDeviceProtocol	32	<integer size="32">0x0</integer>
+V	USBPortType	32	<integer size="32">0x2</integer>
+V	IOServiceDEXTEntitlements	144	<array><array><string>com.apple.developer.driverkit.transport.usb</string><string>com.apple.developer.driverkit.builtin</string></array></array>
+V	USB Vendor Name	21	<string>QEMU</string>
+V	Device Speed	32	<integer size="32">0x2</integer>
+V	idVendor	34	<integer size="32">0x627</integer>
+V	removable	8	<false/>
+V	kUSBProductString	34	<string>QEMU USB Keyboard</string>
+V	USB Serial Number	37	<string>68284-0000:00:03.0-1</string>
+V	kUSBAddress	32	<integer size="32">0x2</integer>
+V	kUSBVendorString	21	<string>QEMU</string>
+E	4294967897	AppleUSBHostCompositeDevice	AppleUSBHostCompositeDevice		0
+P	IOService	4294967894
+E	4294967898	IOUSBHostInterface	IOUSBHostInterface	0	30
+P	IOService	4294967894
+V	USBSpeed	32	<integer size="32">0x3</integer>
+V	iInterface	32	<integer size="32">0x0</integer>
+V	bInterfaceProtocol	32	<integer size="32">0x1</integer>
+V	bAlternateSetting	32	<integer size="32">0x0</integer>
+V	idProduct	32	<integer size="32">0x1</integer>
+V	bcdDevice	32	<integer size="32">0x0</integer>
+V	USB Product Name	34	<string>QEMU USB Keyboard</string>
+V	locationID	38	<integer size="32">0x3500000</integer>
+V	bInterfaceClass	32	<integer size="32">0x3</integer>
+V	bInterfaceSubClass	32	<integer size="32">0x1</integer>
+V	IOCFPlugInTypes	121	<dict><key>2d9786c6-9ef3-11d4-ad51-000a27052861</key><string>IOUSBHostFamily.kext/PlugIns/IOUSBLib.bundle</string></dict>
+V	UsbExclusiveOwner	42	<string>AppleUserUSBHostHIDDevice</string>
+V	USBPortType	32	<integer size="32">0x2</integer>
+V	bConfigurationValue	32	<integer size="32">0x1</integer>
+V	bInterfaceNumber	32	<integer size="32">0x0</integer>
+V	USB Vendor Name	21	<string>QEMU</string>
+V	IOServiceDEXTEntitlements	144	<array><array><string>com.apple.developer.driverkit.transport.usb</string><string>com.apple.developer.driverkit.builtin</string></array></array>
+V	idVendor	34	<integer size="32">0x627</integer>
+V	IODEXTMatchCount	32	<integer size="32">0x2</integer>
+V	bNumEndpoints	32	<integer size="32">0x1</integer>
+V	USB Serial Number	37	<string>68284-0000:00:03.0-1</string>
+E	4294967935	AppleUserHIDDevice	AppleUserUSBHostHIDDevice		30
+P	IOService	4294967898
+P	IOPower	4294968035
+N	IOPower	AppleUserUSBHostHIDDevice	
+V	PrimaryUsagePage	32	<integer size="32">0x1</integer>
+V	VendorID	34	<integer size="64">0x627</integer>
+V	Transport	20	<string>USB</string>
+V	DeviceUsagePairs	140	<array><dict><key>DeviceUsagePage</key><integer size="32">0x1</integer><key>DeviceUsage</key><integer size="32">0x6</integer></dict></array>
+V	PrimaryUsage	32	<integer size="32">0x6</integer>
+V	bInterfaceSubClass	32	<integer size="64">0x1</integer>
+E	4294968037	IOHIDInterface	IOHIDInterface		30
+P	IOService	4294967935
+V	DeviceUsagePairs	140	<array><dict><key>DeviceUsagePage</key><integer size="32">0x1</integer><key>DeviceUsage</key><integer size="32">0x6</integer></dict></array>
+V	VendorID	34	<integer size="64">0x627</integer>
+V	PrimaryUsage	32	<integer size="32">0x6</integer>
+E	4294968038	AppleUserHIDEventService	AppleUserHIDEventDriver		30
+P	IOService	4294968037
+P	IOPower	4294968043
+N	IOPower	AppleUserHIDEventDriver	
+V	PrimaryUsagePage	32	<integer size="32">0x1</integer>
+V	VendorID	34	<integer size="32">0x627</integer>
+V	Built-In	7	<true/>
+V	Product	34	<string>QEMU USB Keyboard</string>
+V	Transport	20	<string>USB</string>
+V	HIDKeyboardSupportedModifiers	38	<integer size="32">0x11e20ff</integer>
+V	ProductID	32	<integer size="32">0x1</integer>
+V	DeviceUsagePairs	140	<array><dict><key>DeviceUsagePage</key><integer size="32">0x1</integer><key>DeviceUsage</key><integer size="32">0x6</integer></dict></array>
+V	ReportInterval	35	<integer size="32">0x1f40</integer>
+V	HIDEventServiceProperties	495	<dict><key>MotionEventRestricted</key><false/><key>CapsLockDelayOverride</key><integer size="32">0xffffffffffffffff</integer><key>DeviceOpenedByEventSystem</key><true/><key>BatchInterval</key><integer size="32">0x1</integer><key>PreserveTimestamp</key><true/><key>HIDSubinterfaceID</key><integer size="32">0x3</integer><key>PressCountUsagePairs</key><array><integer size="64">0xc0040</integer><integer size="64">0xc0223</integer></array><key>LogLevel</key><integer size="32">0x6</integer></dict>
+V	IOCFPlugInTypes	221	<dict><key>7DDEECA8-A7B4-11DA-8A0E-0014519758EF</key><string>IOHIDFamily.kext/PlugIns/IOHIDLib.plugin</string><key>FA12FA38-6F1A-11D4-BA0C-0005028F18D5</key><string>IOHIDFamily.kext/PlugIns/IOHIDLib.plugin</string></dict>
+V	LocationID	38	<integer size="32">0x3500000</integer>
+V	PrimaryUsage	32	<integer size="32">0x6</integer>
+V	CountryCode	32	<integer size="32">0x0</integer>
+V	SensorPropertySupported	32	<integer size="64">0x0</integer>
+V	HIDServiceSupport	7	<true/>
+E	4294967816	AppleUSB20XHCIPort	AppleUSB20XHCIPort	03600000	30
+P	IOService	4294967788
+P	IOPower	4294967818
+N	IOPower	AppleUSB20XHCIPort	03600000
+E	4294967874	IOUSBHostDevice	QEMU USB Hub	03600000	30
+P	IOService	4294967816
+P	IOPower	4294967875
+P	IOUSB	4294967788
+N	IOPower	QEMU USB Hub	03600000
+N	IOUSB	QEMU USB Hub	03600000
+V	kUSBSerialNumberString	38	<string>314159-0000:00:03.0-2</string>
+V	bDeviceClass	32	<integer size="32">0x9</integer>
+V	UsbLinkSpeed	37	<integer size="64">0xb71b00</integer>
+V	bDeviceSubClass	32	<integer size="32">0x0</integer>
+V	iSerialNumber	32	<integer size="32">0x3</integer>
+V	removable	8	<false/>
+V	IOServiceDEXTEntitlements	144	<array><array><string>com.apple.developer.driverkit.transport.usb</string><string>com.apple.developer.driverkit.builtin</string></array></array>
+V	iProduct	32	<integer size="32">0x2</integer>
+V	USB Serial Number	38	<string>314159-0000:00:03.0-2</string>
+V	USB Vendor Name	21	<string>QEMU</string>
+V	USBSpeed	32	<integer size="32">0x1</integer>
+V	IOPowerManagement	392	<dict><key>PowerOverrideOn</key><true/><key>CapabilityFlags</key><integer size="64">0x8000</integer><key>MaxPowerState</key><integer ID="0" size="64">0x2</integer><key>DevicePowerState</key><integer ID="1" size="32">0x2</integer><key>DriverPowerState</key><integer size="32">0x0</integer><key>ChildrenPowerState</key><integer IDREF="1"/><key>CurrentPowerState</key><integer IDREF="0"/></dict>
+V	bNumConfigurations	32	<integer size="32">0x1</integer>
+V	kUSBProductString	29	<string>QEMU USB Hub</string>
+V	kUSBVendorString	21	<string>QEMU</string>
+V	USB Product Name	29	<string>QEMU USB Hub</string>
+V	iManufacturer	32	<integer size="32">0x1</integer>
+V	idVendor	34	<integer size="32">0x409</integer>
+V	Device Speed	32	<integer size="32">0x1</integer>
+V	kUSBCurrentConfiguration	32	<integer size="32">0x1</integer>
+V	idProduct	35	<integer size="32">0x55aa</integer>
+V	bcdDevice	34	<integer size="32">0x101</integer>
+V	UsbDeviceSignature	57	<data>CQSqVQEBMzE0MTU5LTAwMDA6MDA6MDMuMC0yCQAACQAA</data>
+V	kUSBContainerID	53	<string>ee4ad1a4-7edd-4a53-8ab3-510a9e4af92d</string>
+V	sessionID	38	<integer size="64">0x3c305fa</integer>
+V	USB Address	32	<integer size="32">0x1</integer>
+V	IOCFPlugInTypes	121	<dict><key>9dc7b780-9ec0-11d4-a54f-000a27052861</key><string>IOUSBHostFamily.kext/PlugIns/IOUSBLib.bundle</string></dict>
+V	UsbExclusiveOwner	30	<string>AppleUSB20Hub</string>
+V	USBPortType	32	<integer size="32">0x2</integer>
+V	bDeviceProtocol	32	<integer size="32">0x0</integer>
+V	locationID	38	<integer size="32">0x3600000</integer>
+V	kUSBAddress	32	<integer size="32">0x1</integer>
+V	bcdUSB	34	<integer size="32">0x110</integer>
+V	bMaxPacketSize0	32	<integer size="32">0x8</integer>
+E	4294967876	AppleUSB20Hub	AppleUSB20Hub	03600000	30
+P	IOService	4294967874
+E	4294967878	AppleUSB20HubPort	AppleUSB20HubPort	03610000	30
+P	IOService	4294967876
+P	IOPower	4294967879
+N	IOPower	AppleUSB20HubPort	03610000
+E	4294967899	IOUSBHostDevice	Virtual USB Touch Screen	03610000	30
+P	IOService	4294967878
+P	IOPower	4294967900
+P	IOUSB	4294967874
+N	IOPower	Virtual USB Touch Screen	03610000
+N	IOUSB	Virtual USB Touch Screen	03610000
+V	kUSBSerialNumberString	39	<string>28754-0000:00:03.0-2.1</string>
+V	bDeviceClass	32	<integer size="32">0x0</integer>
+V	UsbLinkSpeed	37	<integer size="64">0xb71b00</integer>
+V	bDeviceSubClass	32	<integer size="32">0x0</integer>
+V	iSerialNumber	32	<integer size="32">0xb</integer>
+V	removable	8	<false/>
+V	IOServiceDEXTEntitlements	144	<array><array><string>com.apple.developer.driverkit.transport.usb</string><string>com.apple.developer.driverkit.builtin</string></array></array>
+V	iProduct	32	<integer size="32">0x4</integer>
+V	USB Serial Number	39	<string>28754-0000:00:03.0-2.1</string>
+V	USB Vendor Name	21	<string>QEMU</string>
+V	USBSpeed	32	<integer size="32">0x1</integer>
+V	IOPowerManagement	336	<dict><key>PowerOverrideOn</key><true/><key>DevicePowerState</key><integer size="32">0x2</integer><key>CurrentPowerState</key><integer ID="0" size="64">0x2</integer><key>CapabilityFlags</key><integer size="64">0x8000</integer><key>MaxPowerState</key><integer IDREF="0"/><key>DriverPowerState</key><integer size="32">0x0</integer></dict>
+V	bNumConfigurations	32	<integer size="32">0x1</integer>
+V	kUSBProductString	41	<string>Virtual USB Touch Screen</string>
+V	kUSBVendorString	21	<string>QEMU</string>
+V	USB Product Name	41	<string>Virtual USB Touch Screen</string>
+V	iManufacturer	32	<integer size="32">0x1</integer>
+V	idVendor	34	<integer size="32">0x5ac</integer>
+V	Device Speed	32	<integer size="32">0x1</integer>
+V	kUSBCurrentConfiguration	32	<integer size="32">0x1</integer>
+V	idProduct	35	<integer size="32">0x8108</integer>
+V	bcdDevice	32	<integer size="32">0x0</integer>
+V	UsbDeviceSignature	61	<data>rAUIgQAAMjg3NTQtMDAwMDowMDowMy4wLTIuMQAAAAMAAA==</data>
+V	kUSBContainerID	53	<string>ee4ad1a4-7edd-4a53-8ab3-510a9e4af92d</string>
+V	sessionID	38	<integer size="64">0x40d70dc</integer>
+V	USB Address	32	<integer size="32">0x3</integer>
+V	IOCFPlugInTypes	121	<dict><key>9dc7b780-9ec0-11d4-a54f-000a27052861</key><string>IOUSBHostFamily.kext/PlugIns/IOUSBLib.bundle</string></dict>
+V	USBPortType	32	<integer size="32">0x2</integer>
+V	bDeviceProtocol	32	<integer size="32">0x0</integer>
+V	locationID	38	<integer size="32">0x3610000</integer>
+V	kUSBAddress	32	<integer size="32">0x3</integer>
+V	bcdUSB	34	<integer size="32">0x200</integer>
+V	bMaxPacketSize0	33	<integer size="32">0x40</integer>
+E	4294967902	AppleUSBHostCompositeDevice	AppleUSBHostCompositeDevice		0
+P	IOService	4294967899
+E	4294967903	IOUSBHostInterface	IOUSBHostInterface	0	30
+P	IOService	4294967899
+V	USBSpeed	32	<integer size="32">0x1</integer>
+V	iInterface	32	<integer size="32">0x0</integer>
+V	bInterfaceProtocol	32	<integer size="32">0x0</integer>
+V	bAlternateSetting	32	<integer size="32">0x0</integer>
+V	idProduct	35	<integer size="32">0x8108</integer>
+V	bcdDevice	32	<integer size="32">0x0</integer>
+V	USB Product Name	41	<string>Virtual USB Touch Screen</string>
+V	locationID	38	<integer size="32">0x3610000</integer>
+V	bInterfaceClass	32	<integer size="32">0x3</integer>
+V	bInterfaceSubClass	32	<integer size="32">0x0</integer>
+V	IOCFPlugInTypes	121	<dict><key>2d9786c6-9ef3-11d4-ad51-000a27052861</key><string>IOUSBHostFamily.kext/PlugIns/IOUSBLib.bundle</string></dict>
+V	UsbExclusiveOwner	42	<string>AppleUserUSBHostHIDDevice</string>
+V	USBPortType	32	<integer size="32">0x2</integer>
+V	bConfigurationValue	32	<integer size="32">0x1</integer>
+V	bInterfaceNumber	32	<integer size="32">0x0</integer>
+V	USB Vendor Name	21	<string>QEMU</string>
+V	IOServiceDEXTEntitlements	144	<array><array><string>com.apple.developer.driverkit.transport.usb</string><string>com.apple.developer.driverkit.builtin</string></array></array>
+V	idVendor	34	<integer size="32">0x5ac</integer>
+V	IODEXTMatchCount	32	<integer size="32">0x1</integer>
+V	bNumEndpoints	32	<integer size="32">0x1</integer>
+V	USB Serial Number	39	<string>28754-0000:00:03.0-2.1</string>
+E	4294967936	AppleUserHIDDevice	AppleUserUSBHostHIDDevice		30
+P	IOService	4294967903
+P	IOPower	4294968030
+N	IOPower	AppleUserUSBHostHIDDevice	
+V	PrimaryUsagePage	32	<integer size="32">0xd</integer>
+V	VendorID	34	<integer size="64">0x5ac</integer>
+V	Transport	20	<string>USB</string>
+V	DeviceUsagePairs	140	<array><dict><key>DeviceUsagePage</key><integer size="32">0xd</integer><key>DeviceUsage</key><integer size="32">0x4</integer></dict></array>
+V	PrimaryUsage	32	<integer size="32">0x4</integer>
+V	bInterfaceSubClass	32	<integer size="64">0x0</integer>
+E	4294968032	IOHIDInterface	IOHIDInterface		30
+P	IOService	4294967936
+V	DeviceUsagePairs	140	<array><dict><key>DeviceUsagePage</key><integer size="32">0xd</integer><key>DeviceUsage</key><integer size="32">0x4</integer></dict></array>
+V	VendorID	34	<integer size="64">0x5ac</integer>
+V	PrimaryUsage	32	<integer size="32">0x4</integer>
+V	PrimaryUsagePage	32	<integer size="32">0xd</integer>
+E	4294968033	AppleUserHIDEventService	AppleUserHIDEventDriver		30
+P	IOService	4294968032
+P	IOPower	4294968040
+N	IOPower	AppleUserHIDEventDriver	
+V	PrimaryUsagePage	32	<integer size="32">0xd</integer>
+V	VendorID	34	<integer size="32">0x5ac</integer>
+V	Built-In	7	<true/>
+V	Product	41	<string>Virtual USB Touch Screen</string>
+V	Transport	20	<string>USB</string>
+V	ProductID	35	<integer size="32">0x8108</integer>
+V	DeviceUsagePairs	140	<array><dict><key>DeviceUsagePage</key><integer size="32">0xd</integer><key>DeviceUsage</key><integer size="32">0x4</integer></dict></array>
+V	DisplayIntegrated	7	<true/>
+V	ReportInterval	34	<integer size="32">0xfa0</integer>
+V	HIDEventServiceProperties	415	<dict><key>MotionEventRestricted</key><false/><key>GraphicsOrientation</key><integer ID="0" size="64">0x1</integer><key>DeviceOpenedByEventSystem</key><true/><key>QuantizationDPI</key><integer size="32">0xa0</integer><key>BatchInterval</key><integer size="32">0x1</integer><key>PreserveTimestamp</key><true/><key>TouchDetectionMode</key><integer IDREF="0"/><key>LogLevel</key><integer size="32">0x6</integer></dict>
+V	IOCFPlugInTypes	221	<dict><key>7DDEECA8-A7B4-11DA-8A0E-0014519758EF</key><string>IOHIDFamily.kext/PlugIns/IOHIDLib.plugin</string><key>FA12FA38-6F1A-11D4-BA0C-0005028F18D5</key><string>IOHIDFamily.kext/PlugIns/IOHIDLib.plugin</string></dict>
+V	LocationID	38	<integer size="32">0x3610000</integer>
+V	PrimaryUsage	32	<integer size="32">0x4</integer>
+V	SensorPropertySupported	32	<integer size="64">0x0</integer>
+V	HIDServiceSupport	7	<true/>
+E	4294967877	IOUSBHostInterface	IOUSBHostInterface	0	0
+P	IOService	4294967874
+E	4294967761	IOPCIDevice	scsi	4	30
+P	IOService	4294967729
+P	IODeviceTree	4294967726
+P	IOPower	4294967768
+N	IODeviceTree	scsi	4
+N	IOPower	scsi	4
+V	class-code	21	<data>AAABAA==</data>
+V	subsystem-vendor-id	21	<data>9BoAAA==</data>
+V	vendor-id	21	<data>axAAAA==</data>
+V	name	21	<data>c2NzaQA=</data>
+V	device-id	21	<data>ABoAAA==</data>
+V	compatible	69	<data>cGNpMWFmNCwxMTAwAHBjaTEwNmIsMWEwMABwY2ljbGFzcywwMTAwMDAA</data>
+V	IOPCIExpressLinkCapabilities	32	<integer size="32">0x0</integer>
+V	subsystem-id	21	<data>ABEAAA==</data>
+V	IOName	21	<string>scsi</string>
+E	4294967787	AppleVirtIOPCITransport	AppleVirtIOPCITransport		30
+P	IOService	4294967761
+P	IODeviceTree	4294967761
+N	IODeviceTree	AppleVirtIOPCITransport	
+E	4294967795	AppleVirtIOStorageDevice	AppleVirtIOStorageDevice		30
+P	IOService	4294967787
+P	IODeviceTree	4294967761
+N	IODeviceTree	AppleVirtIOStorageDevice	
+E	4294967801	AppleVirtIODiskStorageDevice	AppleVirtIODiskStorageDevice	1	30
+P	IOService	4294967795
+P	IODeviceTree	4294967795
+N	IODeviceTree	AppleVirtIODiskStorageDevice	1
+V	IOCommandPoolSize	34	<integer size="32">0x100</integer>
+V	Controller Characteristics	63	<dict><key>Encryption Type</key><string>AES-XTS</string></dict>
+V	IOMaximumSegmentByteCountWrite	37	<integer size="64">0x400000</integer>
+V	IOMaximumSegmentByteCountRead	37	<integer size="64">0x400000</integer>
+V	IOUnit	32	<integer size="32">0x1</integer>
+V	device-type	24	<string>Generic</string>
+V	IOMinimumSaturationByteCount	38	<integer size="32">0x8000000</integer>
+V	Protocol Characteristics	79	<dict><key>Physical Interconnect Location</key><string>Internal</string></dict>
+V	EmbeddedDeviceTypeRoot	7	<true/>
+V	IOMaximumSegmentCountRead	33	<integer size="64">0xfe</integer>
+V	Device Characteristics	63	<dict><key>Medium Type</key><string>Solid State</string></dict>
+V	IOStorageFeatures	61	<dict><key>Barrier</key><true/><key>Unmap</key><true/></dict>
+V	AvpVirtioBlockDeviceRole	32	<integer size="32">0x1</integer>
+V	AppleNANDStatus	22	<string>Ready</string>
+V	IOMinimumSegmentAlignmentByteCount	32	<integer size="64">0x4</integer>
+V	IOMaximumSegmentCountWrite	33	<integer size="64">0xfe</integer>
+E	4294967803	IOBlockStorageDriver	IOBlockStorageDriver		30
+P	IOService	4294967801
+P	IOPower	4294967808
+N	IOPower	IOBlockStorageDriver	
+E	4294967806	IOMedia	Apple Inc. VirtIO Block Media		30
+P	IOService	4294967803
+P	IODeviceTree	4294967801
+N	IODeviceTree		1:0
+V	Content	38	<string>GUID_partition_scheme</string>
+V	Removable	8	<false/>
+V	Whole	7	<true/>
+V	Leaf	8	<false/>
+V	BSD Name	22	<string>disk0</string>
+V	Ejectable	8	<false/>
+V	Preferred Block Size	34	<integer size="64">0x200</integer>
+V	IOMediaIcon	151	<dict><key>IOBundleResourceFile</key><string>Internal.icns</string><key>CFBundleIdentifier</key><string>com.apple.iokit.IOStorageFamily</string></dict>
+V	BSD Minor	32	<integer size="32">0x0</integer>
+V	Writable	7	<true/>
+V	BSD Major	32	<integer size="32">0x1</integer>
+V	Size	41	<integer size="64">0x1000000000</integer>
+V	Open	7	<true/>
+V	Content Hint	17	<string></string>
+V	BSD Unit	32	<integer size="32">0x0</integer>
+E	4294967812	IOGUIDPartitionScheme	IOGUIDPartitionScheme		0
+P	IOService	4294967806
+E	4294967836	IOMedia	Container	1	30
+P	IOService	4294967812
+P	IODeviceTree	4294967801
+N	IODeviceTree		1:1
+V	Content	53	<string>7C3457EF-0000-11AA-AA11-00306543ECAC</string>
+V	Removable	8	<false/>
+V	Whole	8	<false/>
+V	Leaf	8	<false/>
+V	BSD Name	24	<string>disk0s1</string>
+V	Ejectable	8	<false/>
+V	Preferred Block Size	34	<integer size="64">0x200</integer>
+V	Base	35	<integer size="64">0x5000</integer>
+V	BSD Unit	32	<integer size="32">0x0</integer>
+V	BSD Minor	32	<integer size="32">0x1</integer>
+V	Writable	7	<true/>
+V	UUID	53	<string>7511EAC1-F650-41DC-8B37-45CAC2F33257</string>
+V	TierType	21	<string>Main</string>
+V	Partition ID	32	<integer size="32">0x1</integer>
+V	BSD Major	32	<integer size="32">0x1</integer>
+V	Size	40	<integer size="64">0xfffff6000</integer>
+V	Open	7	<true/>
+V	Content Hint	53	<string>7C3457EF-0000-11AA-AA11-00306543ECAC</string>
+V	GPT Attributes	32	<integer size="64">0x0</integer>
+E	4294967838	AppleAPFSContainerScheme	AppleAPFSContainerScheme		0
+P	IOService	4294967836
+E	4294967839	AppleAPFSMedia	AppleAPFSMedia		30
+P	IOService	4294967838
+V	Content	53	<string>EF57347C-0000-11AA-AA11-00306543ECAC</string>
+V	Removable	8	<false/>
+V	Whole	7	<true/>
+V	Logical Block Size	35	<integer size="32">0x1000</integer>
+V	Leaf	8	<false/>
+V	Ejectable	8	<false/>
+V	Preferred Block Size	35	<integer size="64">0x1000</integer>
+V	BSD Name	22	<string>disk1</string>
+V	BSD Unit	32	<integer size="32">0x1</integer>
+V	BSD Minor	32	<integer size="32">0x2</integer>
+V	Writable	7	<true/>
+V	Physical Block Size	35	<integer size="32">0x1000</integer>
+V	UUID	53	<string>36BEC676-2502-4277-A41E-B685B3B95924</string>
+V	BSD Major	32	<integer size="32">0x1</integer>
+V	IOStorageFeatures	61	<dict><key>Barrier</key><true/><key>Unmap</key><true/></dict>
+V	Size	40	<integer size="64">0xfffff6000</integer>
+V	Open	7	<true/>
+V	EncryptionBlockSize	34	<integer size="32">0x200</integer>
+V	Content Hint	53	<string>EF57347C-0000-11AA-AA11-00306543ECAC</string>
+E	4294967846	AppleAPFSContainer	AppleAPFSContainer		30
+P	IOService	4294967839
+E	4294967847	AppleAPFSVolume	System	1	30
+P	IOService	4294967846
+V	Logical Block Size	35	<integer size="32">0x1000</integer>
+V	Open	7	<true/>
+V	Preferred Block Size	35	<integer size="64">0x1000</integer>
+V	RoleValue	32	<integer size="32">0x1</integer>
+V	EnhancedAPFS	8	<false/>
+V	Writable	7	<true/>
+V	IncompatibleFeatures	33	<integer size="64">0x28</integer>
+V	Sealed	23	<string>Broken</string>
+V	FullName	23	<string>System</string>
+V	Size	40	<integer size="64">0xfffff6000</integer>
+V	Content	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	VolBootable	8	<false/>
+V	FormattedBy	47	<string>newfs_apfs (2332.120.31.100.1)</string>
+V	Whole	8	<false/>
+V	BSD Minor	32	<integer size="32">0x3</integer>
+V	IOStorageFeatures	61	<dict><key>Barrier</key><true/><key>Unmap</key><true/></dict>
+V	Removable	8	<false/>
+V	UUID	53	<string>61706673-7575-6964-0001-766F6C756E00</string>
+V	CaseSensitive	7	<true/>
+V	BSD Unit	32	<integer size="32">0x1</integer>
+V	Ejectable	8	<false/>
+V	Role	38	<array><string>System</string></array>
+V	VolGroupUUID	53	<string>00000000-0000-0000-0000-000000000000</string>
+V	BSD Name	24	<string>disk1s1</string>
+V	BSD Major	32	<integer size="32">0x1</integer>
+V	Physical Block Size	35	<integer size="32">0x1000</integer>
+V	Status	23	<string>Online</string>
+V	autodiskmount	8	<false/>
+V	Content Hint	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	Leaf	7	<true/>
+E	4294967848	AppleAPFSVolume	Data	2	30
+P	IOService	4294967846
+V	Logical Block Size	35	<integer size="32">0x1000</integer>
+V	Open	7	<true/>
+V	Preferred Block Size	35	<integer size="64">0x1000</integer>
+V	RoleValue	33	<integer size="32">0x40</integer>
+V	EnhancedAPFS	7	<true/>
+V	Writable	7	<true/>
+V	IncompatibleFeatures	34	<integer size="64">0x2c8</integer>
+V	Sealed	19	<string>No</string>
+V	FullName	21	<string>Data</string>
+V	Size	40	<integer size="64">0xfffff6000</integer>
+V	Content	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	Encrypted	7	<true/>
+V	FormattedBy	46	<string>newfs_apfs (2811.100.177.0.1)</string>
+V	Whole	8	<false/>
+V	EncryptionType	28	<string>ScalablePFK</string>
+V	IOStorageFeatures	61	<dict><key>Barrier</key><true/><key>Unmap</key><true/></dict>
+V	Removable	8	<false/>
+V	UUID	53	<string>61706673-7575-6964-0040-766F6C756D01</string>
+V	CaseSensitive	7	<true/>
+V	BSD Unit	32	<integer size="32">0x1</integer>
+V	Ejectable	8	<false/>
+V	Role	36	<array><string>Data</string></array>
+V	VolGroupUUID	53	<string>00000000-0000-0000-0000-000000000000</string>
+V	BSD Name	24	<string>disk1s2</string>
+V	BSD Major	32	<integer size="32">0x1</integer>
+V	Physical Block Size	35	<integer size="32">0x1000</integer>
+V	BSD Minor	32	<integer size="32">0x4</integer>
+V	Status	23	<string>Online</string>
+V	Content Hint	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	Leaf	7	<true/>
+E	4294967849	AppleAPFSVolume	xART	3	30
+P	IOService	4294967846
+V	Logical Block Size	35	<integer size="32">0x1000</integer>
+V	Open	7	<true/>
+V	Preferred Block Size	35	<integer size="64">0x1000</integer>
+V	RoleValue	34	<integer size="32">0x100</integer>
+V	EnhancedAPFS	8	<false/>
+V	Writable	7	<true/>
+V	IncompatibleFeatures	32	<integer size="64">0x8</integer>
+V	Sealed	19	<string>No</string>
+V	FullName	21	<string>xART</string>
+V	Size	40	<integer size="64">0xfffff6000</integer>
+V	Content	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	BSD Minor	32	<integer size="32">0x8</integer>
+V	FormattedBy	46	<string>newfs_apfs (2811.100.177.0.1)</string>
+V	Whole	8	<false/>
+V	IOStorageFeatures	61	<dict><key>Barrier</key><true/><key>Unmap</key><true/></dict>
+V	Removable	8	<false/>
+V	UUID	53	<string>61706673-7575-6964-0100-766F6C756D02</string>
+V	CaseSensitive	7	<true/>
+V	BSD Unit	32	<integer size="32">0x1</integer>
+V	Ejectable	8	<false/>
+V	Role	36	<array><string>xART</string></array>
+V	VolGroupUUID	53	<string>00000000-0000-0000-0000-000000000000</string>
+V	BSD Name	24	<string>disk1s3</string>
+V	BSD Major	32	<integer size="32">0x1</integer>
+V	Physical Block Size	35	<integer size="32">0x1000</integer>
+V	autodiskmount	8	<false/>
+V	Status	23	<string>Online</string>
+V	Content Hint	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	Leaf	7	<true/>
+E	4294967850	AppleAPFSVolume	Hardware	4	30
+P	IOService	4294967846
+V	Logical Block Size	35	<integer size="32">0x1000</integer>
+V	Open	7	<true/>
+V	Preferred Block Size	35	<integer size="64">0x1000</integer>
+V	RoleValue	34	<integer size="32">0x140</integer>
+V	EnhancedAPFS	8	<false/>
+V	Writable	7	<true/>
+V	IncompatibleFeatures	32	<integer size="64">0x8</integer>
+V	Sealed	19	<string>No</string>
+V	FullName	25	<string>Hardware</string>
+V	Size	40	<integer size="64">0xfffff6000</integer>
+V	Content	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	BSD Minor	32	<integer size="32">0x5</integer>
+V	FormattedBy	46	<string>newfs_apfs (2811.100.177.0.1)</string>
+V	Whole	8	<false/>
+V	IOStorageFeatures	61	<dict><key>Barrier</key><true/><key>Unmap</key><true/></dict>
+V	Removable	8	<false/>
+V	UUID	53	<string>61706673-7575-6964-0140-766F6C756D03</string>
+V	CaseSensitive	7	<true/>
+V	BSD Unit	32	<integer size="32">0x1</integer>
+V	Ejectable	8	<false/>
+V	Role	40	<array><string>Hardware</string></array>
+V	VolGroupUUID	53	<string>00000000-0000-0000-0000-000000000000</string>
+V	BSD Name	24	<string>disk1s4</string>
+V	BSD Major	32	<integer size="32">0x1</integer>
+V	Physical Block Size	35	<integer size="32">0x1000</integer>
+V	autodiskmount	8	<false/>
+V	Status	23	<string>Online</string>
+V	Content Hint	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	Leaf	7	<true/>
+E	4294967851	AppleAPFSVolume	Preboot	5	30
+P	IOService	4294967846
+V	Logical Block Size	35	<integer size="32">0x1000</integer>
+V	Open	7	<true/>
+V	Preferred Block Size	35	<integer size="64">0x1000</integer>
+V	RoleValue	33	<integer size="32">0x10</integer>
+V	EnhancedAPFS	8	<false/>
+V	Writable	7	<true/>
+V	IncompatibleFeatures	32	<integer size="64">0x8</integer>
+V	Sealed	19	<string>No</string>
+V	FullName	24	<string>Preboot</string>
+V	Size	40	<integer size="64">0xfffff6000</integer>
+V	Content	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	BSD Minor	32	<integer size="32">0x6</integer>
+V	FormattedBy	46	<string>newfs_apfs (2811.100.177.0.1)</string>
+V	Whole	8	<false/>
+V	IOStorageFeatures	61	<dict><key>Barrier</key><true/><key>Unmap</key><true/></dict>
+V	Removable	8	<false/>
+V	UUID	53	<string>61706673-7575-6964-0010-766F6C756D04</string>
+V	CaseSensitive	7	<true/>
+V	BSD Unit	32	<integer size="32">0x1</integer>
+V	Ejectable	8	<false/>
+V	Role	39	<array><string>Preboot</string></array>
+V	VolGroupUUID	53	<string>00000000-0000-0000-0000-000000000000</string>
+V	BSD Name	24	<string>disk1s5</string>
+V	BSD Major	32	<integer size="32">0x1</integer>
+V	Physical Block Size	35	<integer size="32">0x1000</integer>
+V	autodiskmount	8	<false/>
+V	Status	23	<string>Online</string>
+V	Content Hint	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	Leaf	7	<true/>
+E	4294967854	AppleAPFSVolume	Update	6	30
+P	IOService	4294967846
+V	Logical Block Size	35	<integer size="32">0x1000</integer>
+V	Open	7	<true/>
+V	Preferred Block Size	35	<integer size="64">0x1000</integer>
+V	RoleValue	33	<integer size="32">0xc0</integer>
+V	EnhancedAPFS	8	<false/>
+V	Writable	7	<true/>
+V	IncompatibleFeatures	32	<integer size="64">0x8</integer>
+V	Sealed	19	<string>No</string>
+V	FullName	23	<string>Update</string>
+V	Size	40	<integer size="64">0xfffff6000</integer>
+V	Content	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	BSD Minor	32	<integer size="32">0x9</integer>
+V	FormattedBy	46	<string>newfs_apfs (2811.100.177.0.1)</string>
+V	Whole	8	<false/>
+V	IOStorageFeatures	61	<dict><key>Barrier</key><true/><key>Unmap</key><true/></dict>
+V	Removable	8	<false/>
+V	UUID	53	<string>61706673-7575-6964-00C0-766F6C756D05</string>
+V	CaseSensitive	7	<true/>
+V	BSD Unit	32	<integer size="32">0x1</integer>
+V	Ejectable	8	<false/>
+V	Role	38	<array><string>Update</string></array>
+V	VolGroupUUID	53	<string>00000000-0000-0000-0000-000000000000</string>
+V	BSD Name	24	<string>disk1s6</string>
+V	BSD Major	32	<integer size="32">0x1</integer>
+V	Physical Block Size	35	<integer size="32">0x1000</integer>
+V	autodiskmount	8	<false/>
+V	Status	23	<string>Online</string>
+V	Content Hint	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	Leaf	7	<true/>
+V	OSInternal	7	<true/>
+E	4294967855	AppleAPFSVolume	User	7	30
+P	IOService	4294967846
+V	Logical Block Size	35	<integer size="32">0x1000</integer>
+V	Open	7	<true/>
+V	Preferred Block Size	35	<integer size="64">0x1000</integer>
+V	RoleValue	32	<integer size="32">0x2</integer>
+V	EnhancedAPFS	7	<true/>
+V	Writable	7	<true/>
+V	IncompatibleFeatures	34	<integer size="64">0x388</integer>
+V	Sealed	19	<string>No</string>
+V	FullName	21	<string>User</string>
+V	Size	40	<integer size="64">0xfffff6000</integer>
+V	Content	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	Encrypted	7	<true/>
+V	FormattedBy	46	<string>newfs_apfs (2811.100.177.0.1)</string>
+V	Whole	8	<false/>
+V	EncryptionType	20	<string>PFK</string>
+V	IOStorageFeatures	61	<dict><key>Barrier</key><true/><key>Unmap</key><true/></dict>
+V	Removable	8	<false/>
+V	UUID	53	<string>61706673-7575-6964-0002-766F6C756D06</string>
+V	CaseSensitive	7	<true/>
+V	multiKeyEncryption	7	<true/>
+V	Ejectable	8	<false/>
+V	Role	36	<array><string>User</string></array>
+V	VolGroupUUID	53	<string>00000000-0000-0000-0000-000000000000</string>
+V	BSD Name	24	<string>disk1s7</string>
+V	BSD Unit	32	<integer size="32">0x1</integer>
+V	Physical Block Size	35	<integer size="32">0x1000</integer>
+V	BSD Major	32	<integer size="32">0x1</integer>
+V	BSD Minor	32	<integer size="32">0x7</integer>
+V	Status	23	<string>Online</string>
+V	Content Hint	53	<string>41504653-0000-11AA-AA11-00306543ECAC</string>
+V	Leaf	7	<true/>
+E	4294967762	IOPCIDevice	scsi	5	30
+P	IOService	4294967729
+P	IODeviceTree	4294967726
+P	IOPower	4294967769
+N	IODeviceTree	scsi	5
+N	IOPower	scsi	5
+V	class-code	21	<data>AAABAA==</data>
+V	subsystem-vendor-id	21	<data>9BoAAA==</data>
+V	vendor-id	21	<data>axAAAA==</data>
+V	name	21	<data>c2NzaQA=</data>
+V	device-id	21	<data>ABoAAA==</data>
+V	compatible	69	<data>cGNpMWFmNCwxMTAwAHBjaTEwNmIsMWEwMABwY2ljbGFzcywwMTAwMDAA</data>
+V	IOPCIExpressLinkCapabilities	32	<integer size="32">0x0</integer>
+V	subsystem-id	21	<data>ABEAAA==</data>
+V	IOName	21	<string>scsi</string>
+E	4294967789	AppleVirtIOPCITransport	AppleVirtIOPCITransport		30
+P	IOService	4294967762
+P	IODeviceTree	4294967762
+N	IODeviceTree	AppleVirtIOPCITransport	
+E	4294967796	AppleVirtIOStorageDevice	AppleVirtIOStorageDevice		30
+P	IOService	4294967789
+P	IODeviceTree	4294967762
+N	IODeviceTree	AppleVirtIOStorageDevice	
+E	4294967800	AppleVirtIOUtilStorageDevice	AppleVirtIOUtilStorageDevice		30
+P	IOService	4294967796
+P	IODeviceTree	4294967796
+N	IODeviceTree	AppleVirtIOUtilStorageDevice	
+E	4294967802	AppleEmbeddedSimpleSPINORFlasherDriver	AppleEmbeddedSimpleSPINORFlasherDriver		30
+P	IOService	4294967800
+E	4294967804	AppleVirtIONVRAM	AppleVirtIONVRAM		30
+P	IOService	4294967800
+E	4294967821	AppleNVMeNamespaceDevice	AppleNVMeNamespaceDevice		30
+P	IOService	4294967800
+V	EmbeddedDeviceTypePanicLog	7	<true/>
+E	4294967825	AppleNVMeEAN	AppleNVMeEAN		30
+P	IOService	4294967800
+E	4294967763	IOPCIDevice	pci1af4,1053	6	30
+P	IOService	4294967729
+P	IODeviceTree	4294967726
+P	IOPower	4294967770
+N	IODeviceTree	pci1af4,1053	6
+N	IOPower	pci1af4,1053	6
+V	class-code	21	<data>AIAHAA==</data>
+V	subsystem-vendor-id	21	<data>9BoAAA==</data>
+V	vendor-id	21	<data>9BoAAA==</data>
+V	name	33	<data>cGNpMWFmNCwxMDUzAA==</data>
+V	device-id	21	<data>UxAAAA==</data>
+V	compatible	69	<data>cGNpMWFmNCwxMTAwAHBjaTFhZjQsMTA1MwBwY2ljbGFzcywwNzgwMDAA</data>
+V	IOPCIExpressLinkCapabilities	32	<integer size="32">0x0</integer>
+V	subsystem-id	21	<data>ABEAAA==</data>
+V	IOName	29	<string>pci1af4,1053</string>
+E	4294967785	AppleVirtIOPCITransport	AppleVirtIOPCITransport		30
+P	IOService	4294967763
+P	IODeviceTree	4294967763
+N	IODeviceTree	AppleVirtIOPCITransport	
+E	4294967791	AppleVirtIOSocket	AppleVirtIOSocket		30
+P	IOService	4294967785
+E	4294967728	AppleARMIODevice	pl061-buttons	10060000	30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	pl061-buttons	10060000
+V	compatible	29	<data>QVJNLHBsMDYxAA==</data>
+V	name	33	<data>cGwwNjEtYnV0dG9ucwA=</data>
+E	4294967731	AppleVirtualPlatformButtons	AppleVirtualPlatformButtons		30
+P	IOService	4294967728
+V	DeviceUsagePairs	140	<array><dict><key>DeviceUsagePage</key><integer size="32">0xc</integer><key>DeviceUsage</key><integer size="32">0x1</integer></dict></array>
+V	HIDServiceSupport	7	<true/>
+V	VendorID	32	<integer size="32">0x0</integer>
+V	IOCFPlugInTypes	221	<dict><key>7DDEECA8-A7B4-11DA-8A0E-0014519758EF</key><string>IOHIDFamily.kext/PlugIns/IOHIDLib.plugin</string><key>FA12FA38-6F1A-11D4-BA0C-0005028F18D5</key><string>IOHIDFamily.kext/PlugIns/IOHIDLib.plugin</string></dict>
+V	LocationID	32	<integer size="32">0x0</integer>
+V	ProductID	32	<integer size="32">0x0</integer>
+V	PrimaryUsage	32	<integer size="32">0x1</integer>
+V	ReportInterval	35	<integer size="32">0x1f40</integer>
+V	PrimaryUsagePage	32	<integer size="32">0xc</integer>
+V	HIDEventServiceProperties	298	<dict><key>DeviceOpenedByEventSystem</key><true/><key>PreserveTimestamp</key><true/><key>BatchInterval</key><integer size="32">0x1</integer><key>LogLevel</key><integer size="32">0x6</integer><key>MotionEventRestricted</key><false/><key>HIDSubinterfaceID</key><integer size="32">0x3</integer></dict>
+E	4294967730	AppleARMIODevice	iosurface-mapper	20210000	30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	iosurface-mapper	20210000
+V	compatible	61	<data>cGFyYXZpcnR1YWxpemVkZ3JhcGhpY3MsaW9zdXJmYWNlAA==</data>
+V	name	37	<data>aW9zdXJmYWNlLW1hcHBlcgA=</data>
+E	4294967733	IOSurfaceParavirtMapperDevice	IOSurfaceParavirtMapperDevice		30
+P	IOService	4294967730
+E	4294967744	IOSurfaceParavirtMapperService	IOSurfaceParavirtMapperService		30
+P	IOService	4294967733
+E	4294967732	AppleARMIODevice	gfx	20200000	30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	gfx	20200000
+V	compatible	53	<data>cGFyYXZpcnR1YWxpemVkZ3JhcGhpY3MsZ3B1AA==</data>
+V	name	21	<data>Z2Z4AA==</data>
+E	4294967742	AppleParavirtGPU	AppleParavirtGPU		30
+P	IOService	4294967732
+V	DisplayPortCount	32	<integer size="32">0x1</integer>
+V	MetalPluginClassName	36	<string>AppleParavirtDevice</string>
+V	MetalPluginName	49	<string>AppleParavirtGPUMetalIOGPUFamily</string>
+E	4294967805	AppleParavirtDisplay	AppleParavirtDisplay		30
+P	IOService	4294967742
+P	IOPower	4294967809
+N	IOPower	AppleParavirtDisplay	
+V	IOMFB Debug Info	13	<dict></dict>
+V	DisplayAttributes	@	<dict><key>NativeFormatHorizontalPixels</key><integer size="32">@W@</integer><key>Chromaticity</key><dict><key>Red</key><dict><key>X</key><integer size="32">0xa3d7</integer><key>Y</key><integer size="32">0x547b</integer><key>Gamma</key><integer ID="0" size="32">0x10000</integer></dict><key>Green</key><dict><key>X</key><integer size="32">0x4ccd</integer><key>Y</key><integer size="32">0x999a</integer><key>Gamma</key><integer IDREF="0"/></dict><key>Blue</key><dict><key>X</key><integer size="32">0x2666</integer><key>Y</key><integer size="32">0xf5c</integer><key>Gamma</key><integer IDREF="0"/></dict></dict><key>DefaultWhitePoint</key><dict><key>X</key><integer size="32">0x500f</integer><key>Y</key><integer size="32">0x543b</integer><key>Gamma</key><integer IDREF="0"/></dict><key>SupportsStandby</key><true/><key>SupportsPQEOTF</key><false/><key>DefaultColorSpaceIsSRGB</key><false/><key>MaxHorizontalImageSize</key><integer size="32">0x28</integer><key>NativeFormatVerticalPixels</key><integer size="32">@H@</integer><key>PreciseAspectRatio</key><integer size="32">@WH@</integer><key>MaxVerticalImageSize</key><integer size="32">0x1e</integer><key>ContinuousFrequencySupport</key><integer size="32">0x3</integer><key>ProductAttributes</key><dict><key>ManufacturerID</key><string>APP</string><key>SerialNumber</key><integer size="32">0x1</integer><key>WeekOfManufacture</key><integer size="32">0x18</integer><key>YearOfManufacture</key><integer size="32">0x7e5</integer><key>ProductName</key><string>Reims vGPU</string><key>ProductID</key><integer size="32">0x0</integer></dict></dict>
+V	Transport	101	<dict><key>Upstream</key><string ID="0">Other</string><key>Downstream</key><string IDREF="0"/></dict>
+V	primary	32	<integer size="32">0x0</integer>
+V	TimingElements	@	<array><dict><key>StandardType</key><integer ID="0" size="32">0x2</integer><key>ElementType</key><integer ID="1" size="32">0x0</integer><key>IsSplit</key><false/><key>IsPromoted</key><false/><key>IsInterlaced</key><false/><key>HorizontalAttributes</key><dict><key>Total</key><integer IDREF="1"/><key>Active</key><integer size="32">@W@</integer><key>PixelRepetition</key><integer IDREF="1"/><key>PreciseSyncRate</key><integer ID="2" size="32">0xffffffffb9700000</integer><key>BackPorch</key><integer IDREF="1"/><key>SyncWidth</key><integer IDREF="1"/><key>FrontPorch</key><integer IDREF="1"/><key>SyncPolarity</key><integer IDREF="1"/><key>SyncRate</key><integer IDREF="2"/></dict><key>VerticalAttributes</key><dict><key>Total</key><integer IDREF="1"/><key>Active</key><integer size="32">@H@</integer><key>PixelRepetition</key><integer IDREF="1"/><key>PreciseSyncRate</key><integer ID="3" size="32">0x780000</integer><key>BackPorch</key><integer IDREF="1"/><key>SyncWidth</key><integer IDREF="1"/><key>FrontPorch</key><integer IDREF="1"/><key>SyncPolarity</key><integer IDREF="1"/><key>SyncRate</key><integer IDREF="3"/></dict><key>UnsafeColorElementIDs</key><array></array><key>Score</key><integer size="32">0x3e8</integer><key>ColorModes</key><array><dict><key>ElementData</key><data>CAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAA=</data><key>StandardType</key><integer IDREF="0"/><key>Score</key><integer size="32">0x64</integer><key>IsVirtual</key><false/><key>ID</key><integer size="64">0x64</integer><key>PixelEncoding</key><integer IDREF="1"/><key>ElementType</key><integer size="32">0x1</integer><key>SupportsDSC</key><false/><key>EOTF</key><integer IDREF="1"/><key>Colorimetry</key><integer size="32">0x10</integer><key>DynamicRange</key><integer IDREF="1"/><key>Depth</key><integer size="32">0x8</integer></dict></array><key>IsOverscanned</key><false/><key>IsVirtual</key><false/><key>ElementData</key><data>AAAAAAAAAAB2BQAAAAAAAAAAAAAAAAAAAABwuQAAAAAAAAAAAAAAAPIHAAAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAABgAAAAAAAAA=</data><key>IsPreferred</key><false/><key>ScanInformation</key><integer IDREF="1"/><key>TimingType</key><integer size="32">0x3</integer><key>TimingStandard</key><integer size="32">0x4</integer><key>DSCRequiredColorElementIDs</key><array></array><key>ID</key><integer size="64">0x3e8</integer><key>AspectRatio</key><integer size="32">0x6</integer><key>ValidPixelEncodings</key><integer size="32">0x1ffd</integer><key>PreciseAspectRatio</key><integer size="32">@WH@</integer></dict></array>
+V	IOMFBScalingLimits	136	<dict><key>RGBLayer_MaxScale</key><integer ID="0" size="32">0x4</integer><key>RGBLayer_MinScaleFraction</key><integer IDREF="0"/></dict>
+V	IOMFBMaxSrcPixels	322	<dict><key>MaxSrcBufferWidth</key><integer ID="0" size="32">0x4000</integer><key>MaxSrcRectWidth</key><integer IDREF="0"/><key>MaxSrcRectTotal</key><integer size="32">0x10000000</integer><key>IOMFBMaxCompressedSizeInBytes</key><integer size="32">0x7fffffff</integer><key>MaxSrcBufferHeight</key><integer IDREF="0"/></dict>
+V	DisplayWidth	@	<integer size="32">@W@</integer>
+V	ColorElements	1713	<array><dict><key>ElementData</key><data>CAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAA=</data><key>StandardType</key><integer ID="0" size="32">0x2</integer><key>Score</key><integer size="32">0x64</integer><key>IsVirtual</key><false/><key>ID</key><integer size="64">0x64</integer><key>PixelEncoding</key><integer ID="1" size="32">0x0</integer><key>ElementType</key><integer ID="2" size="32">0x1</integer><key>SupportsDSC</key><false/><key>EOTF</key><integer IDREF="1"/><key>Colorimetry</key><integer ID="3" size="32">0x10</integer><key>DynamicRange</key><integer IDREF="1"/><key>Depth</key><integer size="32">0x8</integer></dict><dict><key>ElementData</key><data>CgAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAA=</data><key>StandardType</key><integer IDREF="0"/><key>Score</key><integer size="32">0x66</integer><key>IsVirtual</key><false/><key>ID</key><integer size="64">0x66</integer><key>PixelEncoding</key><integer IDREF="1"/><key>ElementType</key><integer IDREF="2"/><key>SupportsDSC</key><false/><key>EOTF</key><integer IDREF="1"/><key>Colorimetry</key><integer IDREF="3"/><key>DynamicRange</key><integer IDREF="1"/><key>Depth</key><integer ID="4" size="32">0xa</integer></dict><dict><key>ElementData</key><data>CgAAAAAAAAAAAAAAEAAAAAIAAAAAAAAAAAAAAAAAAAA=</data><key>StandardType</key><integer IDREF="0"/><key>Score</key><integer size="32">0x67</integer><key>IsVirtual</key><false/><key>ID</key><integer size="64">0x67</integer><key>PixelEncoding</key><integer IDREF="1"/><key>ElementType</key><integer IDREF="2"/><key>SupportsDSC</key><false/><key>EOTF</key><integer IDREF="0"/><key>Colorimetry</key><integer IDREF="3"/><key>DynamicRange</key><integer IDREF="1"/><key>Depth</key><integer IDREF="4"/></dict></array>
+V	DisplayHeight	@	<integer size="32">@H@</integer>
+E	4294968310	IOAccelGPURestartReport	GPURestartReport		30
+P	IOService	4294967742
+E	4294967734	AppleARMIODevice	multi-touch		30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	multi-touch	
+V	name	29	<data>bXVsdGktdG91Y2gA</data>
+V	device_type	29	<data>bXVsdGktdG91Y2gA</data>
+E	4294967743	AppleSPUControl	AppleSPUControl		30
+P	IOService	4294967734
+E	4294967735	AppleARMIODevice	cpu-debug-interface		30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	cpu-debug-interface	
+V	name	41	<data>Y3B1LWRlYnVnLWludGVyZmFjZQA=</data>
+V	device_type	41	<data>Y3B1LWRlYnVnLWludGVyZmFjZQA=</data>
+E	4294967746	AppleARMLightEmUp	AppleARMLightEmUp		0
+P	IOService	4294967735
+E	4294967736	AppleARMIODevice	bluetooth		30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	bluetooth	
+V	device_type	29	<data>Ymx1ZXRvb3RoAA==</data>
+V	local-mac-address	21	<data>AAAAAAAA</data>
+V	name	29	<data>Ymx1ZXRvb3RoAA==</data>
+V	transport-encoding	21	<data>CgAAAA==</data>
+E	4294967737	AppleARMIODevice	sep	20250000	30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	sep	20250000
+V	name	21	<data>c2VwAA==</data>
+V	compatible	33	<data>aW9wLXNlcCx2cGlvcAA=</data>
+V	device_type	21	<data>c2VwAA==</data>
+E	4294967747	AppleVPIOPSEP	AppleVPIOPSEP		0
+P	IOService	4294967737
+E	4294967751	AppleA7IOPNub	iop-sep-nub		30
+P	IOService	4294967747
+P	IODeviceTree	4294967737
+N	IODeviceTree	iop-sep-nub	
+V	compatible	29	<data>aW9wLW51YixzZXAA</data>
+V	name	29	<data>aW9wLXNlcC1udWIA</data>
+E	4294967752	AppleSEPManager	AppleSEPManager		30
+P	IOService	4294967751
+P	IOPower	4294967754
+N	IOPower	AppleSEPManager	
+E	4294967755	AppleSEPARTService	AppleSEPARTService		30
+P	IOService	4294967752
+E	4294967868	AppleSEPDeviceService	sep-endpoint,cntl		30
+P	IOService	4294967752
+E	4294967869	AppleSEPDeviceService	sep-endpoint,xars		30
+P	IOService	4294967752
+E	4294967871	AppleSEPXARTService	AppleSEPXARTService		30
+P	IOService	4294967869
+E	4294967870	AppleSEPDeviceService	sep-endpoint,xarm		30
+P	IOService	4294967752
+E	4294967872	AppleSEPXARTService	AppleSEPXARTService		30
+P	IOService	4294967870
+E	4294967910	AppleSEPDeviceService	sep-endpoint,scrd		30
+P	IOService	4294967752
+E	4294967912	AppleSEPDeviceService	sep-endpoint,sks		30
+P	IOService	4294967752
+E	4294967738	AppleARMIODevice	smc		30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	smc	
+V	name	21	<data>c21jAA==</data>
+E	4294967739	AppleARMIODevice	isp		30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	isp	
+V	name	21	<data>aXNwAA==</data>
+V	camera-front	21	<data>AQAAAA==</data>
+V	camera-rear	21	<data>AQAAAA==</data>
+E	4294967740	AppleARMIODevice	ispRtb		30
+P	IOService	4294967699
+P	IODeviceTree	4294967696
+N	IODeviceTree	ispRtb	
+V	name	25	<data>aXNwUnRiAA==</data>
+E	4294967698	IOPlatformDevice	pram	6FEF8000	30
+P	IOService	4294967651
+P	IODeviceTree	4294967646
+N	IODeviceTree	pram	6FEF8000
+V	name	21	<data>cHJhbQA=</data>
+V	device_type	21	<data>cHJhbQA=</data>
+E	4294967700	IOPlatformDevice	vram	6F680000	30
+P	IOService	4294967651
+P	IODeviceTree	4294967646
+N	IODeviceTree	vram	6F680000
+V	name	21	<data>dnJhbQA=</data>
+V	device_type	21	<data>dnJhbQA=</data>
+E	4294967701	IOPlatformDevice	defaults		30
+P	IOService	4294967651
+P	IODeviceTree	4294967646
+N	IODeviceTree	defaults	
+V	ean-storage-present	13	<data></data>
+V	vmm-present	21	<data>AQAAAA==</data>
+V	name	25	<data>ZGVmYXVsdHMA</data>
+E	4294967703	AppleImage4	AppleImage4		30
+P	IOService	4294967701
+E	4294967704	AppleMobileApNonce	AppleMobileApNonce		30
+P	IOService	4294967701
+E	4294967702	IOPlatformDevice	product		30
+P	IOService	4294967651
+P	IODeviceTree	4294967646
+N	IODeviceTree	product	
+@product@
+E	4294967705	IOPlatformDevice	port-virtual-1		30
+P	IOService	4294967651
+P	IODeviceTree	4294967646
+N	IODeviceTree	port-virtual-1	
+V	device_type	33	<data>cG9ydC12aXJ0dWFsAA==</data>
+V	name	33	<data>cG9ydC12aXJ0dWFsLTEA</data>
+E	4294967706	AppleVirtualUSBPort	Port-Virtual	1	30
+P	IOService	4294967705
+P	IOPort	4294967552
+N	IOPort	Port-Virtual	1
+V	TransportsSupported	36	<array><string>USB2</string></array>
+V	PortType	32	<integer size="32">0x1</integer>
+V	AuthorizationRequired	8	<false/>
+E	4294967718	IOPortTransportStateUSB2	USB2		30
+P	IOService	4294967706
+P	IOPort	4294967706
+N	IOPort	USB2	
+V	TransportDescription	36	<string>Port-Virtual@1/USB2</string>
+V	Active	7	<true/>
+V	DataRole	32	<integer size="32">0x1</integer>
+V	TransportType	32	<integer size="32">0x2</integer>
+E	4294967707	AppleVirtualPlatformHostInfo	AppleVirtualPlatformHostInfo		30
+P	IOService	4294967651
+E	4294967719	PassthruInterruptController	PassthruInterruptController		30
+P	IOService	4294967651
+E	4294967750	AppleVirtualPlatformPCIEMSIController	AppleVirtualPlatformPCIEMSIController		30
+P	IOService	4294967651
+E	4294967653	IOResources	IOResources		30
+P	IOService	4294967646
+E	4294967659	com_apple_driver_FairPlayIOKit	com_apple_driver_FairPlayIOKit		30
+P	IOService	4294967653
+E	4294967660	AKSAnalytics	AKSAnalytics		30
+P	IOService	4294967653
+E	4294967661	AUC	AUC		30
+P	IOService	4294967653
+E	4294967662	AppleARMBootPerf	AppleARMBootPerf		0
+P	IOService	4294967653
+P	IOPower	4294967741
+N	IOPower	AppleARMBootPerf	
+E	4294967663	AppleARMSFRManifest	AppleARMSFRManifest		0
+P	IOService	4294967653
+E	4294967664	AppleDiskImagesController	AppleDiskImagesController		30
+P	IOService	4294967653
+E	4294967665	AppleLockdownMode	AppleLockdownMode		0
+P	IOService	4294967653
+E	4294967666	AppleCredentialManager	AppleCredentialManager		30
+P	IOService	4294967653
+P	IOPower	4294967911
+N	IOPower	AppleCredentialManager	
+E	4294967667	AppleKeyStore	AppleKeyStore		30
+P	IOService	4294967653
+P	IOPower	4294967913
+N	IOPower	AppleKeyStore	
+E	4294967668	AppleKeyStoreTest	AppleKeyStoreTest		0
+P	IOService	4294967653
+E	4294967669	AppleVirtualPlatformXART	AppleVirtualPlatformXART		30
+P	IOService	4294967653
+E	4294967670	CoreAnalyticsHub	CoreAnalyticsHub		30
+P	IOService	4294967653
+E	4294967999	CoreAnalyticsMessenger	CoreAnalyticsMessenger		30
+P	IOService	4294967670
+E	4294967671	EndpointSecurityDriver	EndpointSecurityDriver		30
+P	IOService	4294967653
+E	4294967672	IOHDIXController	IOHDIXController		30
+P	IOService	4294967653
+V	model	46	<string>Disk Image Driver for MacOS X</string>
+E	4294967673	IOReportHub	IOReportHub		30
+P	IOService	4294967653
+E	4294967675	AppleUSBHostResources	AppleUSBHostResources		30
+P	IOService	4294967653
+E	4294967716	IOUSBMassStorageResource	IOUSBMassStorageResource		30
+P	IOService	4294967653
+E	4294967717	IOUserEthernetResource	IOUserEthernetResource		30
+P	IOService	4294967653
+E	4294967771	com_apple_AppleFSCompression_AppleFSCompressionTypeZlib	com_apple_AppleFSCompression_AppleFSCompressionTypeZlib		0
+P	IOService	4294967653
+E	4294967772	AFKResource	AFKResource		30
+P	IOService	4294967653
+E	4294967773	AppleMobileFileIntegrity	AppleMobileFileIntegrity		30
+P	IOService	4294967653
+E	4294967774	com_apple_filesystems_hfs	com_apple_filesystems_hfs		0
+P	IOService	4294967653
+E	4294967775	IOHIDResource	IOHIDResource		30
+P	IOService	4294967653
+E	4294967777	IOSurfaceRoot	IOCoreSurfaceRoot		30
+P	IOService	4294967653
+E	4294967778	AppleFairplayTextCrypter	AppleFairplayTextCrypter		0
+P	IOService	4294967653
+E	4294967780	AppleUSBHostPacketFilter	AppleUSBHostPacketFilter		0
+P	IOService	4294967653
+E	4294967781	com_apple_filesystems_apfs	com_apple_filesystems_apfs		0
+P	IOService	4294967653
+E	4294967782	com_apple_filesystems_lifs	com_apple_filesystems_lifs		30
+P	IOService	4294967653
+E	4294967783	AppleBSDKextStarter	AppleBSDKextStarterTMPFS		0
+P	IOService	4294967653
+E	4294967784	AppleBSDKextStarter	AppleBSDKextStarterVPN		0
+P	IOService	4294967653
+E	4294967904	IOTimeSyncRootService	IOTimeSyncRootService		30
+P	IOService	4294967653
+E	4294967905	IOTimeSyncClockManager	IOTimeSyncClockManager		30
+P	IOService	4294967904
+E	4294967907	IOTimeSyncTranslationMach	IOTimeSyncTranslationMach		30
+P	IOService	4294967905
+V	ClockIdentifier	47	<integer size="64">0x525400090b730001</integer>
+E	4294967973	IOTimeSyncgPTPManager	IOTimeSyncgPTPManager		30
+P	IOService	4294967905
+V	SystemDomainIdentifier	47	<integer size="64">0x525400090b730008</integer>
+E	4294967974	IOTimeSyncDomain	IOTimeSyncDomain		30
+P	IOService	4294967973
+V	GrandmasterID	47	<integer size="64">0x525400090b730008</integer>
+V	ASPath	62	<array><integer size="64">0x525400090b730008</integer></array>
+V	ClockIdentifier	47	<integer size="64">0x525400090b730008</integer>
+E	4294967975	IOTimeSyncTimeSyncTimePort	IOTimeSyncTimeSyncTimePort		30
+P	IOService	4294967974
+V	PortNumber	32	<integer size="32">0x0</integer>
+V	LocalOscillatorType	32	<integer size="32">0x0</integer>
+V	PortRole	32	<integer size="32">0x2</integer>
+V	ClockIdentifier	47	<integer size="64">0x525400090b730008</integer>
+E	4294967906	IOTimeSyncDaemonService	IOTimeSyncDaemonService		30
+P	IOService	4294967904
+V	IOTimeSyncDaemonClientEntryIDMatching	7	<true/>
+E	4294967654	IOUserResources	IOUserResources		30
+P	IOService	4294967646
+E	4294968023	IOUserServer	IOUserServer(com.apple.driverkit.AppleUserHIDDrivers-0x10000027f)		30
+P	IOService	4294967646
+E	4294967577	IOService	chosen		0
+P	IODeviceTree	4294967646
+N	IODeviceTree	chosen	
+V	mix-n-match-prevention-status	21	<data>AAAAAA==</data>
+V	crypto-hash-method	25	<data>c2hhMi0zODQA</data>
+V	security-mode-change-enable	21	<data>AAAAAA==</data>
+V	image4-supported	13	<data></data>
+V	effective-production-status-sep	32	<integer size="32">0x1</integer>
+V	software-behavior	37	<data>AAAAAAAAAAAAAAAAAAAAAA==</data>
+V	development-cert	21	<data>AAAAAA==</data>
+V	use-ddi-secure-boot	21	<data>AQAAAA==</data>
+V	syscfg-erly-kbgs-allow-unsealed	25	<data>AQAAAAEAAAA=</data>
+V	display-rotation	21	<data>AAAAAA==</data>
+V	syscfg-erly-kbgs-data-class	25	<data>dnBtdkFEREE=</data>
+V	display-boot-rotation	21	<data>AAAAAA==</data>
+V	security-domain	21	<data>AQAAAA==</data>
+V	debug-board-revision	21	<data>AAAAAA==</data>
+V	certificate-security-mode	21	<data>AQAAAA==</data>
+V	allow-ecid-mismatch	21	<data>AQAAAA==</data>
+V	effective-production-status-ap	21	<data>AQAAAA==</data>
+V	chip-epoch	21	<data>AQAAAA==</data>
+V	image4-cert-type	21	<data>AAAAAA==</data>
+V	chip-id	21	<data>Af4AAA==</data>
+V	firmware-version	357	<data>aUJvb3QtMTM4MjIuMTAwLjc5MS41MDIuMQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==</data>
+V	effective-security-mode-sep	32	<integer size="32">0x1</integer>
+V	display-scale	@	<data>@SCALE@</data>
+V	certificate-production-status	21	<data>AQAAAA==</data>
+V	software-bundle-version	37	<data>AAAAAAAAAAAAAAAAAAAAAA==</data>
+V	osenvironment	57	<data>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</data>
+V	syscfg-erly-kbgs-allow-load	25	<data>AQAAAAEAAAA=</data>
+V	boot-manifest-hash	77	<data>+EOh4W1wxF3OFk2/rC8U+GCWsusSAMXYHm3dRgq+rgN3xHRBblisXyaM51PdKyfW</data>
+V	board-id	21	<data>kAAAAA==</data>
+V	unique-chip-id	25	<data>7v/AABAAAAA=</data>
+V	effective-security-mode-ap	21	<data>AQAAAA==</data>
+V	syscfg-v2-data	249	<data>Z2ZDU7EAAACxAAAAAgACAAAAAAADAAAAQlROQ21OclMEAAAApAAAAAAAAABCVE5DI2RvTQYAAACoAAAAAAAAAEJUTkNuZ2VSAwAAAK4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAxMjM0Vk0wMDAxRC9B</data>
+E	4294967578	IOService	manifest-properties		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	manifest-properties	
+V	love	33	<data>MjMuNS4yMDcuNS4xNyww</data>
+E	4294967579	IOService	manifest-object-properties		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	manifest-object-properties	
+E	4294967580	IOService	boot-object-manifests		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	boot-object-manifests	
+E	4294967581	IOService	secure-boot-hashes		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	secure-boot-hashes	
+E	4294967582	IOService	dynamic-object-map		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	dynamic-object-map	
+E	4294967583	IOService	memory-map		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	memory-map	
+E	4294967584	IOService	carveout-memory-map		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	carveout-memory-map	
+E	4294967585	IOService	lock-regs		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	lock-regs	
+E	4294967586	IOService	iBoot		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	iBoot	
+E	4294967587	IOService	memory-report		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	memory-report	
+E	4294967588	IOService	zeroization-report		0
+P	IODeviceTree	4294967587
+N	IODeviceTree	zeroization-report	
+E	4294967589	IOService	asmb		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	asmb	
+E	4294967590	IOService	exclave-memory-map		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	exclave-memory-map	
+E	4294967591	IOService	ExclaveOSIntegrityCatalog		0
+P	IODeviceTree	4294967590
+N	IODeviceTree	ExclaveOSIntegrityCatalog	
+E	4294967592	IOService	ExclaveOSTrustCache		0
+P	IODeviceTree	4294967590
+N	IODeviceTree	ExclaveOSTrustCache	
+E	4294967593	IOService	exclave-misc		0
+P	IODeviceTree	4294967577
+N	IODeviceTree	exclave-misc	
+E	4294967604	IOService	aliases		0
+P	IODeviceTree	4294967646
+N	IODeviceTree	aliases	
+E	4294967605	IOService	memory	0	0
+P	IODeviceTree	4294967646
+N	IODeviceTree	memory	0
+E	4294967555	IOService	fstab		0
+P	IODeviceTree	4294967691
+N	IODeviceTree	fstab	
+E	4294967556	IOService	xart-vol		0
+P	IODeviceTree	4294967555
+N	IODeviceTree	xart-vol	
+E	4294967557	IOService	system-vol		0
+P	IODeviceTree	4294967555
+N	IODeviceTree	system-vol	
+E	4294967558	IOService	preboot-vol		0
+P	IODeviceTree	4294967555
+N	IODeviceTree	preboot-vol	
+E	4294967559	IOService	data-vol		0
+P	IODeviceTree	4294967555
+N	IODeviceTree	data-vol	
+E	4294967560	IOService	update-vol		0
+P	IODeviceTree	4294967555
+N	IODeviceTree	update-vol	
+E	4294967561	IOService	hardware-vol		0
+P	IODeviceTree	4294967555
+N	IODeviceTree	hardware-vol	
+E	4294967562	IOService	fstab-ephemeral-recovery-data		0
+P	IODeviceTree	4294967691
+N	IODeviceTree	fstab-ephemeral-recovery-data	
+E	4294967563	IOService	ephemeral-recovery-data-vol		0
+P	IODeviceTree	4294967562
+N	IODeviceTree	ephemeral-recovery-data-vol	
+E	4294967564	IOService	preboot-vol		0
+P	IODeviceTree	4294967562
+N	IODeviceTree	preboot-vol	
+E	4294967565	IOService	hardware-vol		0
+P	IODeviceTree	4294967562
+N	IODeviceTree	hardware-vol	
+E	4294967566	IOService	fstab-ephemeral-diag-data		0
+P	IODeviceTree	4294967691
+N	IODeviceTree	fstab-ephemeral-diag-data	
+E	4294967567	IOService	ephemeral-diag-data-vol		0
+P	IODeviceTree	4294967566
+N	IODeviceTree	ephemeral-diag-data-vol	
+E	4294967568	IOService	update-vol		0
+P	IODeviceTree	4294967566
+N	IODeviceTree	update-vol	
+E	4294967569	IOService	preboot-vol		0
+P	IODeviceTree	4294967566
+N	IODeviceTree	preboot-vol	
+E	4294967570	IOService	hardware-vol		0
+P	IODeviceTree	4294967566
+N	IODeviceTree	hardware-vol	
+E	4294967571	IOService	fstab-ephemeral-devrecov-data		0
+P	IODeviceTree	4294967691
+N	IODeviceTree	fstab-ephemeral-devrecov-data	
+E	4294967572	IOService	xart-vol		0
+P	IODeviceTree	4294967571
+N	IODeviceTree	xart-vol	
+E	4294967573	IOService	ephemeral-diag-data-vol		0
+P	IODeviceTree	4294967571
+N	IODeviceTree	ephemeral-diag-data-vol	
+E	4294967574	IOService	preboot-vol		0
+P	IODeviceTree	4294967571
+N	IODeviceTree	preboot-vol	
+E	4294967575	IOService	hardware-vol		0
+P	IODeviceTree	4294967571
+N	IODeviceTree	hardware-vol	
+E	4294967623	IOService	xART		0
+P	IODeviceTree	4294967751
+N	IODeviceTree	xART	
+E	4294967625	IOService	iop-smc-nub		0
+P	IODeviceTree	4294967738
+N	IODeviceTree	iop-smc-nub	
+E	4294967626	IOService	smc-ext-charger		0
+P	IODeviceTree	4294967625
+N	IODeviceTree	smc-ext-charger	
+E	4294967635	IOService	vphone600-gestalt-variants		0
+P	IODeviceTree	4294967702
+N	IODeviceTree	vphone600-gestalt-variants	
+E	4294967636	IOService	d47vm2025vre-variant		0
+P	IODeviceTree	4294967635
+N	IODeviceTree	d47vm2025vre-variant	
+E	4294967637	IOService	maps		0
+P	IODeviceTree	4294967702
+N	IODeviceTree	maps	
+E	4294967638	IOService	usb-device		0
+P	IODeviceTree	4294967702
+N	IODeviceTree	usb-device	
+E	4294967639	IOService	util	2D776F6C	0
+P	IODeviceTree	4294967702
+N	IODeviceTree	util	2D776F6C
+E	4294967640	IOService	camera		0
+P	IODeviceTree	4294967702
+N	IODeviceTree	camera	
+V	photos-live-video-rendering	13	<data></data>
+V	rear-auto-hdr	21	<data>AQAAAA==</data>
+V	live-photo-capture	21	<data>AQAAAA==</data>
+V	live-photo-auto	21	<data>AQAAAA==</data>
+V	rear-burst	21	<data>AQAAAA==</data>
+V	rear-max-video-frame_rate	21	<data>PAAAAA==</data>
+V	pearl-camera	21	<data>AQAAAA==</data>
+V	front-max-slomo-video-fps-720p	21	<data>eAAAAA==</data>
+V	rear-max-video-zoom	21	<data>AwAAAA==</data>
+V	front-max-video-fps-4k	21	<data>PAAAAA==</data>
+V	rear-max-slomo-video-fps-1080p	21	<data>8AAAAA==</data>
+V	portrait-lighting-strength	21	<data>AQAAAA==</data>
+V	pipelined-stillimage-capability	21	<data>AQAAAA==</data>
+V	front-max-burst-length	21	<data>WAIAAA==</data>
+V	rear-hdr-on	21	<data>AQAAAA==</data>
+V	camera-hdr-version	21	<data>AwAAAA==</data>
+V	live-effects	21	<data>AQAAAA==</data>
+V	p3-color-space-video-recording	21	<data>AQAAAA==</data>
+V	front-hdr-on	21	<data>AQAAAA==</data>
+V	front-flash-capability	21	<data>AQAAAA==</data>
+V	rear-max-video-fps-720p	21	<data>PAAAAA==</data>
+V	flash	21	<data>AQAAAA==</data>
+V	front-max-video-zoom	21	<data>AQAAAA==</data>
+V	front-auto-hdr	21	<data>AQAAAA==</data>
+V	spatial-over-capture	21	<data>AQAAAA==</data>
+V	stage-light-portrait-preview	21	<data>AQAAAA==</data>
+V	panorama	21	<data>AQAAAA==</data>
+V	rear-slowmo	21	<data>AQAAAA==</data>
+V	rear-max-slomo-video-fps-720p	21	<data>8AAAAA==</data>
+V	front-slowmo	21	<data>AQAAAA==</data>
+V	rear-variable-frame-rate	21	<data>AQAAAA==</data>
+V	moment-capture	21	<data>AQAAAA==</data>
+V	rear-max-video-fps-4k	21	<data>PAAAAA==</data>
+V	video-stills	21	<data>AQAAAA==</data>
+V	rear-hdr	21	<data>AQAAAA==</data>
+V	front-burst-image-duration	21	<data>ZAAAAA==</data>
+V	rear-max-video-fps-1080p	21	<data>PAAAAA==</data>
+V	aggregate-cam-video-zoom	21	<data>sAQAAA==</data>
+V	photo-capture-on-touch-down	21	<data>AQAAAA==</data>
+V	front-max-video-fps-720p	21	<data>PAAAAA==</data>
+V	rear-burst-image-duration	21	<data>ZAAAAA==</data>
+V	rear-stage-light-portrait	13	<data></data>
+V	aggregate-cam-photo-zoom	21	<data>0AcAAA==</data>
+V	front-max-slomo-video-fps-1080p	21	<data>eAAAAA==</data>
+V	auto-low-light-video	21	<data>AQAAAA==</data>
+V	aggregate-camera	21	<data>AQAAAA==</data>
+V	front-burst	21	<data>AQAAAA==</data>
+V	camera-ui-version	21	<data>AgAAAA==</data>
+V	auto-focus	21	<data>AQAAAA==</data>
+V	front-low-light-photo	21	<data>AQAAAA==</data>
+V	front-variable-frame-rate	21	<data>AQAAAA==</data>
+V	post-effects	21	<data>AQAAAA==</data>
+V	rear-cam-superwide-capability	21	<data>AQAAAA==</data>
+V	front-max-video-fps-1080p	21	<data>PAAAAA==</data>
+V	front-hdr	21	<data>AQAAAA==</data>
+V	video-cap	21	<data>AgAAAA==</data>
+V	deferred-processing	21	<data>AQAAAA==</data>
+V	front-stage-light-portrait	13	<data></data>
+V	rear-low-light-photo	21	<data>AQAAAA==</data>
+E	4294967641	IOService	facetime		0
+P	IODeviceTree	4294967702
+N	IODeviceTree	facetime	
+V	tnr-mode-back	21	<data>CgAAAA==</data>
+V	bitrate-3g	21	<data>5AAAAA==</data>
+V	bitrate-lte	21	<data>5AAAAA==</data>
+V	tnr-mode-front	21	<data>CgAAAA==</data>
+V	bitrate-2g	21	<data>ZAAAAA==</data>
+V	bitrate-wifi	21	<data>0AcAAA==</data>
+E	4294967642	IOService	audio		0
+P	IODeviceTree	4294967702
+N	IODeviceTree	audio	
+V	supports-auto-mic-mode	21	<data>AQAAAA==</data>
+V	acoustic-id	21	<data>XR8AAA==</data>
+V	stereo-sound-recording	21	<data>AQAAAA==</data>
+V	supports-advanced-vp-chatflavor	21	<data>AQAAAA==</data>
+V	supports-always-listening	21	<data>AQAAAA==</data>
+V	supports-spatial-facetime	21	<data>AQAAAA==</data>
+V	supports-barge-in	21	<data>AQAAAA==</data>
+V	wireless-splitter	21	<data>AQAAAA==</data>
+V	supports-concurrent-hp-lp-mics	21	<data>AQAAAA==</data>
+E	4294967643	IOService	iopm		0
+P	IODeviceTree	4294967702
+N	IODeviceTree	iopm	
+V	aot-mode	21	<data>DQAAAA==</data>
+E	4294967658	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967657
+N	IOPower	IOPowerConnection	
+E	4294967711	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967656
+N	IOPower	IOPowerConnection	
+E	4294967741	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967656
+N	IOPower	IOPowerConnection	
+E	4294967753	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967656
+N	IOPower	IOPowerConnection	
+E	4294967764	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967729
+N	IOPower	IOPowerConnection	
+E	4294967765	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967729
+N	IOPower	IOPowerConnection	
+E	4294968114	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967758
+N	IOPower	IOPowerConnection	
+E	4294967766	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967729
+N	IOPower	IOPowerConnection	
+E	4294967767	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967729
+N	IOPower	IOPowerConnection	
+E	4294967799	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967760
+N	IOPower	IOPowerConnection	
+E	4294967814	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967788
+N	IOPower	IOPowerConnection	
+E	4294967895	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967807
+N	IOPower	IOPowerConnection	
+E	4294968035	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967894
+N	IOPower	IOPowerConnection	
+E	4294968043	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967935
+N	IOPower	IOPowerConnection	
+E	4294967818	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967788
+N	IOPower	IOPowerConnection	
+E	4294967875	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967816
+N	IOPower	IOPowerConnection	
+E	4294967879	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967874
+N	IOPower	IOPowerConnection	
+E	4294967900	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967878
+N	IOPower	IOPowerConnection	
+E	4294968030	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967899
+N	IOPower	IOPowerConnection	
+E	4294968040	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967936
+N	IOPower	IOPowerConnection	
+E	4294967768	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967729
+N	IOPower	IOPowerConnection	
+E	4294967808	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967761
+N	IOPower	IOPowerConnection	
+E	4294967769	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967729
+N	IOPower	IOPowerConnection	
+E	4294967770	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967729
+N	IOPower	IOPowerConnection	
+E	4294967754	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967656
+N	IOPower	IOPowerConnection	
+E	4294967911	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967752
+N	IOPower	IOPowerConnection	
+E	4294967913	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967752
+N	IOPower	IOPowerConnection	
+E	4294967809	IOPowerConnection	IOPowerConnection		0
+P	IOPower	4294967656
+N	IOPower	IOPowerConnection	
+@screens@
+C	AFKResource	IOService	com.apple.driver.AppleFirmwareKit
+C	AKSAnalytics	IOService	com.apple.security.AKSAnalytics
+C	AUC	IOService	com.apple.AUC
+C	AppleA7IOP	AppleIOP	com.apple.driver.AppleA7IOP
+C	AppleA7IOPNub	IOService	com.apple.driver.AppleA7IOP
+C	AppleAPFSContainer	IOPartitionScheme	com.apple.filesystems.apfs
+C	AppleAPFSContainerScheme	IOStorage	com.apple.filesystems.apfs
+C	AppleAPFSMedia	IOMedia	com.apple.filesystems.apfs
+C	AppleAPFSVolume	IOMedia	com.apple.filesystems.apfs
+C	AppleARMBootPerf	IOService	com.apple.driver.AppleARMPlatform
+C	AppleARMCPU	IOCPU	com.apple.driver.AppleARMPlatform
+C	AppleARMGIC	IOInterruptController	com.apple.driver.AppleARMGIC
+C	AppleARMGICv3	AppleARMGIC	com.apple.driver.AppleARMGIC
+C	AppleARMIO	IOPlatformIO	com.apple.driver.AppleARMPlatform
+C	AppleARMIODevice	IOService	com.apple.driver.AppleARMPlatform
+C	AppleARMLightEmUp	IOService	com.apple.driver.AppleARMPlatform
+C	AppleARMPE	IODTPlatformExpert	com.apple.driver.AppleARMPlatform
+C	AppleARMSFRManifest	IOService	com.apple.driver.AppleARMPlatform
+C	AppleBSDKextStarter	IOService	com.apple.driver.AppleBSDKextStarter
+C	AppleCredentialManager	IOService	com.apple.driver.AppleSEPCredentialManager
+C	AppleDiskImagesController	IOService	com.apple.driver.AppleDiskImages2
+C	AppleEmbeddedHIDEventService	IOHIDEventService	com.apple.iokit.IOHIDFamily
+C	AppleEmbeddedSimpleSPINORFlasherDriver	IOService	com.apple.iokit.AppleVirtIOStorage
+C	AppleFairplayTextCrypter	IOTextCrypter	com.apple.IOTextEncryptionFamily
+C	AppleIOP	IOSlaveCPU	com.apple.driver.AppleA7IOP
+C	AppleImage4	IOService	com.apple.security.AppleImage4
+C	AppleKeyStore	IOService	com.apple.driver.AppleSEPKeyStore
+C	AppleKeyStoreTest	IOService	com.apple.driver.AppleSEPKeyStore
+C	AppleLockdownMode	IOService	com.apple.driver.AppleLockdownMode
+C	AppleM68Buttons	AppleEmbeddedHIDEventService	com.apple.driver.AppleM68Buttons
+C	AppleMobileApNonce	IOService	com.apple.driver.AppleMobileApNonce
+C	AppleMobileFileIntegrity	IOService	com.apple.driver.AppleMobileFileIntegrity
+C	AppleNVMeEAN	IOService	com.apple.iokit.AppleVirtIOStorage
+C	AppleNVMeNamespaceDevice	IOService	com.apple.iokit.AppleVirtIOStorage
+C	ApplePSCI	IOPMGR	com.apple.driver.AppleVirtualPlatform
+C	ApplePVPanic	IOService	com.apple.driver.ApplePVPanic
+C	ApplePVPanicMMIO	ApplePVPanic	com.apple.driver.ApplePVPanic
+C	AppleParavirtDisplay	IOMobileFramebufferLegacy	com.apple.driver.AppleParavirtGPUIOGPUFamily
+C	AppleParavirtGPU	IOGPU	com.apple.driver.AppleParavirtGPUIOGPUFamily
+C	AppleS8000AESAccelerator	IOAESAccelerator	com.apple.driver.AppleS8000AES
+C	AppleSEPARTService	IOService	com.apple.driver.AppleSEPManager
+C	AppleSEPDeviceService	IOService	com.apple.driver.AppleSEPManager
+C	AppleSEPEndpointService	IOService	com.apple.driver.AppleSEPManager
+C	AppleSEPManager	IOSlaveProcessor	com.apple.driver.AppleSEPManager
+C	AppleSEPXARTService	AppleSEPEndpointService	com.apple.driver.AppleSEPManager
+C	AppleSPUControl	IOService	com.apple.driver.AppleSPU
+C	AppleUSB20Hub	AppleUSBHub	com.apple.driver.usb.AppleUSBHub
+C	AppleUSB20HubPort	AppleUSBHubPort	com.apple.driver.usb.AppleUSBHub
+C	AppleUSB20XHCIPort	AppleUSBXHCIPort	com.apple.driver.usb.AppleUSBXHCI
+C	AppleUSBDeviceMux	IOService	com.apple.driver.AppleUSBDeviceMux
+C	AppleUSBDeviceNCMControl	IOService	com.apple.driver.AppleUSBDeviceNCM
+C	AppleUSBDeviceNCMData	IOEthernetController	com.apple.driver.AppleUSBDeviceNCM
+C	AppleUSBDeviceNCMPrivateEthernetInterface	IOEthernetInterface	com.apple.driver.AppleUSBDeviceNCM
+C	AppleUSBHostCompositeDevice	IOService	com.apple.driver.usb.AppleUSBHostCompositeDevice
+C	AppleUSBHostController	IOService	com.apple.iokit.IOUSBHostFamily
+C	AppleUSBHostPacketFilter	IOService	com.apple.driver.usb.AppleUSBHostPacketFilter
+C	AppleUSBHostPort	IOService	com.apple.iokit.IOUSBHostFamily
+C	AppleUSBHostResources	IOService	com.apple.iokit.IOUSBHostFamily
+C	AppleUSBHub	IOService	com.apple.driver.usb.AppleUSBHub
+C	AppleUSBHubPort	AppleUSBHostPort	com.apple.driver.usb.AppleUSBHub
+C	AppleUSBXHCI	AppleUSBHostController	com.apple.driver.usb.AppleUSBXHCI
+C	AppleUSBXHCIPCI	AppleUSBXHCI	com.apple.driver.usb.AppleUSBXHCIPCI
+C	AppleUSBXHCIPort	AppleUSBHostPort	com.apple.driver.usb.AppleUSBXHCI
+C	AppleUserHIDDevice	IOHIDDevice	com.apple.iokit.IOHIDFamily
+C	AppleUserHIDEventService	IOHIDEventDriver	com.apple.iokit.IOHIDFamily
+C	AppleVPIOP	AppleA7IOP	com.apple.driver.AppleVPIOP
+C	AppleVPIOPSEP	AppleVPIOP	com.apple.driver.AppleVPIOP
+C	AppleVirtIODiskStorageDevice	IOBlockStorageDevice	com.apple.iokit.AppleVirtIOStorage
+C	AppleVirtIONVRAM	IONVRAMController	com.apple.iokit.AppleVirtIOStorage
+C	AppleVirtIONetwork	IOEthernetController	com.apple.driver.AppleVirtIO
+C	AppleVirtIOPCITransport	AppleVirtIOTransport	com.apple.driver.AppleVirtIO
+C	AppleVirtIOSocket	IOService	com.apple.driver.AppleVirtIO
+C	AppleVirtIOStorageDevice	IOService	com.apple.iokit.AppleVirtIOStorage
+C	AppleVirtIOTransport	IOService	com.apple.driver.AppleVirtIO
+C	AppleVirtIOUSBConfiguration	IOService	com.apple.driver.AppleVirtualPlatform
+C	AppleVirtIOUSBDeviceController	IOUSBDeviceController	com.apple.driver.AppleVirtualPlatform
+C	AppleVirtIOUtilStorageDevice	IOService	com.apple.iokit.AppleVirtIOStorage
+C	AppleVirtualPlatformARMPE	AppleARMPE	com.apple.driver.AppleVirtualPlatform
+C	AppleVirtualPlatformButtons	IOHIDEventService	com.apple.driver.AppleVirtualPlatform
+C	AppleVirtualPlatformHostInfo	IOService	com.apple.driver.AppleVirtualPlatform
+C	AppleVirtualPlatformIO	AppleARMIO	com.apple.driver.AppleVirtualPlatform
+C	AppleVirtualPlatformPCIE	IOPCIHostBridge	com.apple.driver.AppleVirtualPlatform
+C	AppleVirtualPlatformPCIEMSIController	IOPCIMessagedInterruptController	com.apple.driver.AppleVirtualPlatform
+C	AppleVirtualPlatformRTC	IORTC	com.apple.driver.AppleVirtualPlatform
+C	AppleVirtualPlatformXART	IOService	com.apple.driver.AppleVirtualPlatform
+C	AppleVirtualUSBPort	IOPort	com.apple.driver.AppleVirtualPlatform
+C	CoreAnalyticsHub	IOService	com.apple.iokit.CoreAnalyticsFamily
+C	CoreAnalyticsMessenger	IOService	com.apple.iokit.CoreAnalyticsFamily
+C	EndpointSecurityDriver	IOService	com.apple.iokit.EndpointSecurity
+C	IOAESAccelerator	IOCryptoAccelerator	com.apple.iokit.IOCryptoAcceleratorFamily
+C	IOAccelGPURestartReport	IOService	com.apple.iokit.IOGPUFamily
+C	IOAcceleratorES	IOService	com.apple.iokit.IOGPUFamily
+C	IOBlockStorageDevice	IOService	com.apple.iokit.IOStorageFamily
+C	IOBlockStorageDriver	IOStorage	com.apple.iokit.IOStorageFamily
+C	IOCPU	IOService	__kernel__
+C	IOCryptoAccelerator	IOService	com.apple.iokit.IOCryptoAcceleratorFamily
+C	IODTNVRAM	IOService	__kernel__
+C	IODTNVRAMDiags	IOService	__kernel__
+C	IODTNVRAMPlatformNotifier	IOService	__kernel__
+C	IODTNVRAMVariables	IOService	__kernel__
+C	IODTPlatformExpert	IOPlatformExpert	__kernel__
+C	IOEthernetController	IONetworkController	com.apple.iokit.IONetworkingFamily
+C	IOEthernetInterface	IONetworkInterface	com.apple.iokit.IONetworkingFamily
+C	IOGPU	IOAcceleratorES	com.apple.iokit.IOGPUFamily
+C	IOGUIDPartitionScheme	IOPartitionScheme	com.apple.iokit.IOStorageFamily
+C	IOHDIXController	IOService	com.apple.driver.DiskImages
+C	IOHIDDevice	IOService	com.apple.iokit.IOHIDFamily
+C	IOHIDEventDriver	IOHIDEventService	com.apple.iokit.IOHIDFamily
+C	IOHIDEventService	IOService	com.apple.iokit.IOHIDFamily
+C	IOHIDInterface	IOService	com.apple.iokit.IOHIDFamily
+C	IOHIDResource	IOService	com.apple.iokit.IOHIDFamily
+C	IOInterruptController	IOService	__kernel__
+C	IOKernelDebugger	IOService	com.apple.iokit.IONetworkingFamily
+C	IOMedia	IOStorage	com.apple.iokit.IOStorageFamily
+C	IOMobileFramebuffer	IOService	com.apple.iokit.IOMobileGraphicsFamily
+C	IOMobileFramebufferLegacy	IOMobileFramebufferService	com.apple.iokit.IOMobileGraphicsFamily
+C	IOMobileFramebufferService	IOMobileFramebuffer	com.apple.iokit.IOMobileGraphicsFamily
+C	IONVRAMController	IOService	__kernel__
+C	IONetworkController	IOService	com.apple.iokit.IONetworkingFamily
+C	IONetworkInterface	IOService	com.apple.iokit.IONetworkingFamily
+C	IONetworkStack	IOService	com.apple.iokit.IONetworkingFamily
+C	IOPCIBridge	IOService	com.apple.iokit.IOPCIFamily
+C	IOPCIDevice	IOService	com.apple.iokit.IOPCIFamily
+C	IOPCIHostBridge	IOPCIBridge	com.apple.iokit.IOPCIFamily
+C	IOPCIMessagedInterruptController	IOInterruptController	com.apple.iokit.IOPCIFamily
+C	IOPMGR	IOService	__kernel__
+C	IOPMrootDomain	IOService	__kernel__
+C	IOPartitionScheme	IOStorage	com.apple.iokit.IOStorageFamily
+C	IOPlatformDevice	IOService	__kernel__
+C	IOPlatformExpert	IOService	__kernel__
+C	IOPlatformExpertDevice	IOService	__kernel__
+C	IOPlatformIO	IOService	__kernel__
+C	IOPort	IOPortFamily	com.apple.iokit.IOAccessoryManager
+C	IOPortFamily	IOService	com.apple.iokit.IOAccessoryManager
+C	IOPortTransportState	IOService	com.apple.iokit.IOAccessoryManager
+C	IOPortTransportStateUSB	IOPortTransportState	com.apple.iokit.IOAccessoryManager
+C	IOPortTransportStateUSB2	IOPortTransportStateUSB	com.apple.iokit.IOAccessoryManager
+C	IOPowerConnection	IOService	__kernel__
+C	IORTC	IOService	__kernel__
+C	IORegistryEntry	OSObject	__kernel__
+C	IOReportHub	IOService	com.apple.iokit.IOReportFamily
+C	IOResources	IOService	__kernel__
+C	IORootParent	IOService	__kernel__
+C	IOService	IORegistryEntry	__kernel__
+C	IOSlaveCPU	IOService	com.apple.driver.IOSlaveProcessor
+C	IOSlaveProcessor	IOService	com.apple.driver.IOSlaveProcessor
+C	IOStorage	IOService	com.apple.iokit.IOStorageFamily
+C	IOSurfaceParavirtMapperDevice	IOService	com.apple.iokit.AppleParavirtIOSurface
+C	IOSurfaceParavirtMapperService	IOService	com.apple.iokit.AppleParavirtIOSurface
+C	IOSurfaceRoot	IOService	com.apple.iokit.IOSurface
+C	IOSystemStateNotification	IOService	__kernel__
+C	IOTextCrypter	IOService	com.apple.IOTextEncryptionFamily
+C	IOTimeSyncClockManager	IOService	com.apple.iokit.IOTimeSyncFamily
+C	IOTimeSyncDaemonService	IOTimeSyncDaemonServiceBase	com.apple.plugin.IOgPTPPlugin
+C	IOTimeSyncDaemonServiceBase	IOService	com.apple.iokit.IOTimeSyncFamily
+C	IOTimeSyncDomain	IOTimeSyncService	com.apple.plugin.IOgPTPPlugin
+C	IOTimeSyncLocalClockPort	IOTimeSyncPort	com.apple.plugin.IOgPTPPlugin
+C	IOTimeSyncPort	IOService	com.apple.plugin.IOgPTPPlugin
+C	IOTimeSyncRootService	IOService	com.apple.iokit.IOTimeSyncFamily
+C	IOTimeSyncService	IOService	com.apple.iokit.IOTimeSyncFamily
+C	IOTimeSyncTimeSyncTimePort	IOTimeSyncLocalClockPort	com.apple.plugin.IOgPTPPlugin
+C	IOTimeSyncTranslationMach	IOTimeSyncService	com.apple.iokit.IOTimeSyncFamily
+C	IOTimeSyncgPTPManager	IOService	com.apple.plugin.IOgPTPPlugin
+C	IOUSBDevice	IOService	com.apple.iokit.IOUSBHostFamily
+C	IOUSBDeviceController	IOService	com.apple.iokit.IOUSBDeviceFamily
+C	IOUSBDeviceInterface	IOService	com.apple.iokit.IOUSBDeviceFamily
+C	IOUSBHostDevice	IOUSBDevice	com.apple.iokit.IOUSBHostFamily
+C	IOUSBHostInterface	IOUSBInterface	com.apple.iokit.IOUSBHostFamily
+C	IOUSBInterface	IOService	com.apple.iokit.IOUSBHostFamily
+C	IOUSBMassStorageResource	IOService	com.apple.iokit.IOUSBMassStorageDriver
+C	IOUserClient	IOService	__kernel__
+C	IOUserClient2022	IOUserClient	__kernel__
+C	IOUserEthernetResource	IOService	com.apple.iokit.IOUserEthernet
+C	IOUserResources	IOService	__kernel__
+C	IOUserServer	IOUserClient2022	__kernel__
+C	OSObject	-	__kernel__
+C	PassthruInterruptController	IOInterruptController	__kernel__
+C	com_apple_AppleFSCompression_AppleFSCompressionTypeZlib	IOService	com.apple.AppleFSCompression.AppleFSCompressionTypeZlib
+C	com_apple_driver_FairPlayIOKit	IOService	com.apple.driver.FairPlayIOKit
+C	com_apple_filesystems_apfs	IOService	com.apple.filesystems.apfs
+C	com_apple_filesystems_hfs	IOService	com.apple.filesystems.hfs.kext
+C	com_apple_filesystems_lifs	IOService	com.apple.filesystems.lifs

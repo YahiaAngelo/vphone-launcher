@@ -1,0 +1,16 @@
+mnt/
+root/
+cache/
+build/
+dynarmic/
+third/
+run.log
+__pycache__/
+devices/
+systems/
+setup.json*
+dist/
+/sdk/
+.bsp/
+.sourcekit-lsp/
+/macros-*/

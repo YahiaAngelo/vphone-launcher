@@ -220,7 +220,7 @@ commands in a new Duo's first start, and Wikipedia's headings are now and then c
 
 Video in Safari does not play. On `master` the player goes on loading; here Apple's decoder in `videocodecd` starts and crashes, as on Windows, and the screen is black until Home is pressed.
 
-Not tested: `ios setup` from an .ipsw (no room on the disk), sound (nothing in the engine plays any).
+Not tested: `ios setup` from an .ipsw (no room on the disk), sound (there was none then).
 
 ## A good order
 
@@ -361,6 +361,35 @@ iOS has its own decoders in software for H.264 (`H264SW`) and HEVC (`VCPHEVC`) a
 
 Tried on Windows in Safari, muted: H.264 with 360p, 720p in a stream (HLS) and 1080p at 60, HEVC with 8 and 10 bits, Apple's page. AV1: Safari refuses it, as on every iPhone without a chip for it.
 
-Open: a video that is not muted ends with "Media failed to decode", with a sound track or without, as the phone has no sound device; so YouTube's page opens and its videos do not play. After Home and back to Safari a video that was playing is gone, with the same error; the reason is not known. Not tried: full screen, videos in other apps, the iPad, how smooth it is in numbers.
+Videos that are not muted, YouTube's among them, play since there is sound, see below. After Home and back to Safari the page may load anew; the video then plays again after a tap.
+
+Not tried: full screen, videos in other apps, how smooth it is in numbers.
 
 **Test on Linux:** a muted video in Safari; the changes are in `src/mach.cpp` and `src/gfx.cpp`, which both systems use.
+
+## Sound
+
+iOS loads drivers for sound devices as plug-ins. Ours is `firmware/sound` (`build.sh` there builds it, without an SDK): one speaker, two channels, 48000 Hz. `ios start` puts it into the system. It hands what iOS plays to the engine (call 9001), `src/sound.cpp` keeps 40 ms of it and gives it to Windows (`waveOut`) or Linux (ALSA, if there is one).
+
+What else was in the way:
+
+- iOS's sound threads wake each other with linked signals (`mach_eventlink`), which the engine did not have. `tools/linkprobe` tests them; it ends with the number of wrong answers.
+- Signal 0 to a thread only asks whether it is there. On Windows it ended the program: `mediaplaybackd` was gone without a word.
+- `mlock` was refused, and with it the sound buffers.
+- Which tuning iOS takes depends on the device's acoustic number. For some numbers, those of the iPads among them, iOS takes a virtual device for a "virtual iPad" without a tuning, and nothing plays. `ios` writes the right number into the setting that iOS has for this (`ProductIDOverride`).
+- iOS's real-time threads, and the one that plays, now run with a higher priority.
+
+Tried on Windows, on an iPhone 16 and an iPad (A16) with iOS 26.6.2: a video with a tone in Safari, on the iPhone also at the PC's speakers; on the iPhone YouTube, and an app of ours with `AVAudioPlayer` and `AVAudioEngine`. In runs of 10 to 20 s the iPad had none or one gap of 40 ms, the iPhone now and then one of 10 to 40 ms. `audiomxd` takes about 90 MB, half a core while something plays and nothing when it is quiet.
+
+Open:
+
+- System sounds (`AudioServicesPlaySystemSound`) are not heard; the reason is not known.
+- When a video starts again from its beginning there were 1.7 s of silence.
+- `failed to run DSP with error 'excp'` in the log with every piece: Apple's protection for the speaker does not run here. The sound passes it unchanged, on the iPad without a gap.
+- There is no microphone.
+
+Not tried: the iPhone Duo, volume and mute, sound that a page makes itself (Web Audio), several devices that play at once.
+
+`IOSRUN_SOUND=off` plays nothing, `IOSRUN_SOUND=FILE` writes the samples to a file (32-bit floats, two channels, 48000 Hz).
+
+**Test on Linux:** nothing of this was built or tried there. The parts for both systems are `src/sound.cpp`, `src/mach.cpp`, `src/ipc.cpp`, `src/kern.cpp`, `src/iokit.cpp` and `speaker()` in `ios`; the output is in `src/os_linux.cpp`.

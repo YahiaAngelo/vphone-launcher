@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <linux/fs.h>
 #include <linux/futex.h>
@@ -85,5 +86,15 @@ void os_region_return(u64 at, u64 size) { madvise((void *)at, size, MADV_REMOVE)
 int os_region_file(const char *path) { return open(path, O_RDWR | O_CLOEXEC); }
 extern const double os_budget = 4.5;
 uint64_t os_used(int pid) { unsigned long all, here, shared; FILE *f = fopen(("/proc/" + std::to_string(pid) + "/statm").c_str(), "re"); if (!f) return 0; const bool ok = fscanf(f, "%lu %lu %lu", &all, &here, &shared) == 3; fclose(f); return ok && here > shared ? (here - shared) * 4096ull : 0; }
+// ---- sound: ALSA's default device, which on a desktop is PipeWire or PulseAudio. The library is only read in by the program that plays
+namespace { struct Alsa { void *lib = dlopen("libasound.so.2", RTLD_NOW);
+#define FN(r, n, a) r(*n) a = lib ? (r(*) a)dlsym(lib, "snd_pcm_" #n) : nullptr
+    FN(int, open, (void **, const char *, int, int)); FN(int, set_params, (void *, int, int, unsigned, unsigned, int, unsigned)); FN(long, writei, (void *, const void *, unsigned long)); FN(int, recover, (void *, int, int)); FN(int, close, (void *));
+#undef FN
+}; const Alsa &alsa() { static const Alsa a; return a; } void *g_pcm; }
+bool os_sound_open(int rate) { const Alsa &a = alsa(); if (!a.open || !a.set_params || !a.writei || !a.recover || !a.close || a.open(&g_pcm, "default", 0, 0) < 0) { g_pcm = nullptr; return false; } if (a.set_params(g_pcm, 14 /* float */, 3 /* one after the other */, 2, rate, 1, 50000) < 0) { os_sound_close(); return false; } return true; }
+bool os_sound_write(const float *b, uint32_t n) { while (g_pcm && n) { const long k = alsa().writei(g_pcm, b, n); if (k < 0) { if (alsa().recover(g_pcm, (int)k, 1) < 0) return false; } else b += k * 2, n -= k; } return g_pcm; }
+void os_sound_close() { if (g_pcm) alsa().close(g_pcm); g_pcm = nullptr; }
+void os_urgent(int, bool) {}
 bool os_fast_cores() { return false; }                                                   // gpuhost.cpp
 #endif

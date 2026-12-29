@@ -55,6 +55,7 @@ IOSRUN_TRACE=1 IOSRUN_TRACE_ONLY=locationd ios start
 | `IOSRUN_IDLE=1` | Memory, idle programs, which were ended, and what of the shared region is in use |
 | `IOSRUN_BUDGET=2` | From how many GB on idle programs are ended: 4.5 on Linux, 3 on Windows; 0 for never |
 | `IOSRUN_IPV6=0` | Windows: connect over IPv4 only |
+| `IOSRUN_SOUND=off`, `IOSRUN_SOUND=FILE` | No sound, or the samples into a file |
 | `IOSRUN_NOAOT=1` | Without the shared translation: slow, and with far more memory |
 
 In PowerShell: `$env:IOSRUN_FPS = 1; ios start`. They stay for that terminal.
@@ -72,6 +73,7 @@ In PowerShell: `$env:IOSRUN_FPS = 1; ios start`. They stay for that terminal.
 | `tools/checks/checks.sh` | On Linux: the test programs, without starting a device. They have to be on a device's disk; `tools/build.sh NAME` builds one |
 | `tools/windows/build.sh os` | On Windows: the platform layer, memory, processes and network |
 | `tools/windows/programs.sh` | On Windows: programs of iOS, without starting a device. It needs a part of a system in `systems/mini`; see [WINDOWS.md](WINDOWS.md) |
+| `tools/linkprobe` | Linked signals, inside a running device; the exit code is the number of wrong answers. See 'Sound' in [WINDOWS.md](WINDOWS.md) |
 | `tools/checks/noapple.sh` | That nothing of Apple's is in the repository. Run it before each commit |
 
 Then with a device of your own for tests: start it, open Settings and Safari, turn it, run `examples/Hello`, let it crash.

@@ -3,6 +3,7 @@
 #include "iokit.h"
 #include <algorithm>
 #include <cstring>
+#include <dirent.h>
 #include <fcntl.h>
 #include <map>
 #include <mutex>
@@ -93,10 +94,13 @@ static void asked(int i, string_view k) {
     static const int fd = getenv("IOSRUN_DEVLOG") ? open(getenv("IOSRUN_DEVLOG"), O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0644) : -1; if (fd < 0) return;
     static std::set<std::pair<int, string>> seen; if (!seen.emplace(i, string(k)).second) return; const string l = string(g_space->name) + "\t" + std::to_string(g_nodes[i].id) + "\t" + string(k) + "\n"; if (write(fd, l.data(), l.size()) < 0) {}
 }
-static bool unpack(const Node &n, string_view k, string_view r, Val &v) { Xml x{r}; if (x.value(v)) return true; logf("iosrun: device property %.*s of %s not understood", (int)k.size(), k.data(), string(n.name).c_str()); return false; }
+// The number by which iOS finds the settings of a model's own speakers: they are the only ones on its system disk. Without them its sound service does not finish starting.
+static u32 acoustic() { static const u32 id = [] { const string d = system_dir() + "/sys/Library/Audio/Tunings"; u32 a = 0; if (DIR *l = opendir(d.c_str())) { while (const dirent *e = readdir(l)) if (!strncmp(e->d_name, "AID", 3)) a = atoi(e->d_name + 3); closedir(l); } return a; }(); return id; }
+static bool unpack(const Node &n, string_view k, string_view r, Val &v) { Xml x{r}; if (x.value(v)) { if (k == "acoustic-id" && v.t == 'D' && acoustic()) { const u32 a = acoustic(); v.s.assign((const char *)&a, 4); } return true; } logf("iosrun: device property %.*s of %s not understood", (int)k.size(), k.data(), string(n.name).c_str()); return false; }
 static Val &props(int i) { const Node &n = g_nodes[i]; auto [at, fresh] = g_props.try_emplace(i); Val &o = at->second; if (fresh) { o.t = 'd'; each_raw(n.raw, [&](string_view k, string_view r) { Val v; if (unpack(n, k, r, v)) o.v.emplace_back(string(k), std::move(v)); return false; }); } return o; }
 static const Val *prop(int i, string_view k) {
-    const Node &n = g_nodes[i]; if (auto a = g_props.find(i); a != g_props.end()) { const Val *v = a->second.get(k); if (v) asked(i, k); return v; } static std::map<std::pair<int, string>, Val> found; auto f = found.find({i, string(k)}); if (f != found.end()) return &f->second;
+    const Node &n = g_nodes[i]; if (auto a = g_props.find(i); a != g_props.end() && k != "IORegistryEntryPropertyKeys") { const Val *v = a->second.get(k); if (v) asked(i, k); return v; } static std::map<std::pair<int, string>, Val> found; auto f = found.find({i, string(k)}); if (f != found.end()) return &f->second;
+    if (k == "IORegistryEntryPropertyKeys") { Val l; l.t = 'a'; each_raw(n.raw, [&](string_view name, string_view) { Val v; v.t = 'S'; v.s = string(name); l.v.emplace_back(string(), std::move(v)); return false; }); return &found.emplace(std::pair{i, string(k)}, std::move(l)).first->second; }      // the names of all, from the kernel itself: libMobileGestalt compares them with scrambled ones
     const Val *o = nullptr; each_raw(n.raw, [&](string_view name, string_view r) { if (name != k) return false; Val v; if (!unpack(n, name, r, v)) return false; asked(i, k); o = &found.emplace(std::pair{i, string(k)}, std::move(v)).first->second; return true; }); return o;
 }
 // What the phone is, from the registry: "iPhone19,4", "V68AP", and its screen.

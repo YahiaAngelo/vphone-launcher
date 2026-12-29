@@ -284,4 +284,23 @@ bool os_fast_cores() {
     BYTE best = 0, least = 255; std::vector<ULONG> ids; auto each = [&](auto f) { for (ULONG at = 0; at < n;) { auto *i = (SYSTEM_CPU_SET_INFORMATION *)&b[at]; if (i->Type == CpuSetInformation) f(i->CpuSet); at += i->Size; } }; each([&](auto &c) { best = std::max(best, c.EfficiencyClass); least = std::min(least, c.EfficiencyClass); }); each([&](auto &c) { if (c.EfficiencyClass == best) ids.push_back(c.Id); });
     if (best != least && ids.size() >= 4) SetProcessDefaultCpuSets(GetCurrentProcess(), ids.data(), ids.size()); return true;
 }
+
+// ---- sound: the old wave functions, whose default device follows the user's choice while it plays. The library is only read in by the program that plays
+namespace { struct Fmt { WORD tag, channels; DWORD rate, bytes; WORD block, bits, more; }; struct Hdr { char *p; DWORD size, done; DWORD_PTR user; DWORD flags, loops; Hdr *next; DWORD_PTR own; };
+struct Wave { HMODULE lib = LoadLibraryW(L"winmm.dll");
+#define FN(n, a) UINT(WINAPI *n) a = (UINT(WINAPI *) a)(void *)GetProcAddress(lib, "waveOut" #n)
+    FN(Open, (void **, UINT, const Fmt *, DWORD_PTR, DWORD_PTR, DWORD)); FN(PrepareHeader, (void *, Hdr *, UINT)); FN(UnprepareHeader, (void *, Hdr *, UINT)); FN(Write, (void *, Hdr *, UINT)); FN(Reset, (void *)); FN(Close, (void *));
+#undef FN
+}; const Wave &wave() { static const Wave w; return w; }
+void *g_wave; HANDLE g_waveev; constexpr UINT kPieces = 5, kRoom = 4096; Hdr g_piece[kPieces]; short g_wavebuf[kPieces][kRoom]; UINT g_next; }
+void os_urgent(int tid, bool on) { if (const HANDLE h = OpenThread(THREAD_SET_LIMITED_INFORMATION, FALSE, tid)) { SetThreadPriority(h, on ? THREAD_PRIORITY_HIGHEST : THREAD_PRIORITY_NORMAL); CloseHandle(h); } }
+bool os_sound_open(int rate) {
+    const Fmt f{1, 2, (DWORD)rate, (DWORD)rate * 4, 4, 16, 0}; if (!wave().lib) return false; if (!g_waveev) g_waveev = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (wave().Open(&g_wave, (UINT)-1, &f, (DWORD_PTR)g_waveev, 0, 0x50000)) { g_wave = nullptr; return false; } g_next = 0;
+    for (UINT i = 0; i < kPieces; i++) { g_piece[i] = {}; g_piece[i].p = (char *)g_wavebuf[i]; g_piece[i].size = sizeof g_wavebuf[i]; if (wave().PrepareHeader(g_wave, &g_piece[i], sizeof(Hdr))) { os_sound_close(); return false; } g_piece[i].flags |= 1; }
+    return true; }
+bool os_sound_write(const float *b, uint32_t n) {
+    if (!g_wave || n * 2 > kRoom) return false; Hdr &h = g_piece[g_next]; for (int i = 0; !(h.flags & 1); i++) if (i == 10) return false; else WaitForSingleObject(g_waveev, 100);      // a second without a free piece: the device is gone
+    short *o = g_wavebuf[g_next]; for (uint32_t i = 0; i < n * 2; i++) o[i] = (short)(std::clamp(b[i], -1.f, 1.f) * 32767); h.size = n * 4; h.flags &= ~1u; g_next = (g_next + 1) % kPieces; return !wave().Write(g_wave, &h, sizeof h); }
+void os_sound_close() { if (!g_wave) return; wave().Reset(g_wave); for (auto &h : g_piece) wave().UnprepareHeader(g_wave, &h, sizeof h); wave().Close(g_wave); g_wave = nullptr; }
 #endif

@@ -565,9 +565,23 @@ def slimmer(word, keep):
     if word is None:
         for k, (n, d, l) in CATEGORIES.items(): print(f"  {k:13} {'off' if now is not None and k not in now else 'on':4} {n}. Without it: {d}")
     elif runs(): print('from the next start of the device on')
+def speaker():
+    """The phone's sound driver (firmware/sound) belongs in its system: put there when it is missing or from an older version. Without it the phone is silent, and videos with sound do not play."""
+    to = S + '/sys/Library/Audio/Plug-Ins/HAL/vPhoneSound.driver'
+    for n in ('Info.plist', 'vPhoneSound'):
+        try:
+            b = open(f'{R}/firmware/sound/{n}', 'rb').read()
+            if os.path.exists(f'{to}/{n}') and open(f'{to}/{n}', 'rb').read() == b: continue
+            os.makedirs(to, exist_ok=True); t = f'{to}/.{n}.{os.getpid()}'; open(t, 'wb').write(b); os.chmod(t, 0o755); os.replace(t, f'{to}/{n}')
+        except OSError as e: print(f'the phone may be silent: {e}', file=sys.stderr); os.path.exists(f'{to}/.{n}.{os.getpid()}') and os.unlink(f'{to}/.{n}.{os.getpid()}')      # another phone with this system runs, and holds the file
+    # iOS knows the newest models' speakers by a number, which their tuning's folder has in its name. Only, on a virtual device, as this one says it is, it takes those for a plain "virtual iPad" without a tuning, and gives up. This says the number
+    n = next((int(m[1]) for m in map(re.compile(r'AID(\d+)$').match, os.listdir(S + '/sys/Library/Audio/Tunings') if os.path.isdir(S + '/sys/Library/Audio/Tunings') else []) if m), 0); p = D + '/data/var/mobile/Library/Preferences/com.apple.audio.virtualaudio.plist'
+    if any(a <= n < b for a, b in ((2025, 3000), (4013, 5000), (8010, 8011), (8021, 9000), (10012, 10013), (12002, 12004))) and os.path.isdir(os.path.dirname(p)):
+        d = plistlib.load(open(p, 'rb')) if os.path.exists(p) else {}
+        if d.get('ProductIDOverride') != n: d['ProductIDOverride'] = n; plistlib.dump(d, open(p, 'wb'), fmt=plistlib.FMT_BINARY)
 def begin():
     if not runs():
-        clock(); current(); renew(); upright_again(); no_dictation(); no_radio()
+        speaker(); clock(); current(); renew(); upright_again(); no_dictation(); no_radio()
         import slim as services; services.write(D, json.load(open(D + '/device.json')).get('slim'))
         if os.path.exists(D + '/fold'): os.unlink(D + '/fold')
         engine(); t = time.time()

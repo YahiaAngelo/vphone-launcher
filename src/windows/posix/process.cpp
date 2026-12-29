@@ -42,6 +42,7 @@ static thread_local u32 t_seen;
 static void now(int s) { t_seen++;  siginfo_t i = t_info[s]; ucontext_t u{}; const int e = errno; deliver(s, &i, &u); errno = e; }
 static void WINAPI arrive(ULONG_PTR p) { auto *i = (siginfo_t *)p; const int s = i->si_signo; t_info[s] = *i; delete i; if (t_mask.v >> (s - 1) & 1) t_held |= 1ull << (s - 1); else now(s); }
 static int to_thread(int tid, int s, const siginfo_t &i) {
+    if (!s) { const HANDLE h = OpenThread(THREAD_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, tid); const bool here = h && GetProcessIdOfThread(h) == GetCurrentProcessId() && WaitForSingleObject(h, 0) == WAIT_TIMEOUT; if (h) CloseHandle(h); return here ? 0 : bad(ESRCH); }      // no signal: only asks whether the thread is there
     if ((DWORD)tid == GetCurrentThreadId()) { arrive((ULONG_PTR)new siginfo_t(i)); return 0; } using Fn = BOOL(WINAPI *)(PAPCFUNC, HANDLE, ULONG_PTR, int); static const Fn queue = (Fn)(void *)GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "QueueUserAPC2");
     const HANDLE h = OpenThread(THREAD_SET_CONTEXT, FALSE, tid); if (!h || !queue) return bad(ESRCH); auto *c = new siginfo_t(i); const bool ok = queue(arrive, h, (ULONG_PTR)c, 1); CloseHandle(h); if (!ok) { delete c; return bad(ESRCH); } return 0;      // 1: also a thread that does not wait
 }
@@ -49,7 +50,7 @@ void posix_deliver(int s) { siginfo_t i{}; i.si_signo = s; i.si_code = SI_USER; 
 extern "C" {
 int sigaction(int s, const struct sigaction *a, struct sigaction *o) { if (s < 1 || s > 64) return bad(EINVAL); if (o) *o = g_act[s]; if (a) { g_act[s] = *a; static const bool on = (make_push() && AddVectoredExceptionHandler(0, on_exception)); (void)on; } return 0; }   // last: src/os_windows.cpp looks at a fault first
 sighandler_t posix_signal(int s, sighandler_t f) { struct sigaction a{}, o{}; a.sa_handler = f; return sigaction(s, &a, &o) ? SIG_ERR : o.sa_handler; }
-int posix_raise(int s) { siginfo_t i{}; i.si_signo = s; i.si_code = SI_TKILL; i.si_pid = getpid(); ucontext_t u{}; return deliver(s, &i, &u); }
+int posix_raise(int s) { if (!s) return 0; siginfo_t i{}; i.si_signo = s; i.si_code = SI_TKILL; i.si_pid = getpid(); ucontext_t u{}; return deliver(s, &i, &u); }
 int sigaltstack(const stack_t *a, stack_t *o) { if (o) *o = t_alt; if (a) t_alt = *a; return 0; }
 int sigemptyset(sigset_t *s) { s->v = 0; return 0; }
 int sigfillset(sigset_t *s) { s->v = ~0ull; return 0; }

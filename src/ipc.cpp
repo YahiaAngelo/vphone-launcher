@@ -72,7 +72,9 @@ void ipc_init(const char *join) {
 Port *port_new(Kind k, u64 kobj) { Port *p = sh_new<Port>(); p->kind = k; p->kobj = kobj; p->refs = 1; return p; }
 void port_ref(Port *p) { p->refs++; }
 void iokit_free(Port *p);
-void port_unref(Port *p) { if (--p->refs == 0) { if (p->kind == K_IOOBJ) iokit_free(p); if (p->kind == K_VOUCHER && p->kobj) sh_delete((Voucher *)p->kobj); if (p->kind == K_MEM) { if (p->ctx) sh_free((void *)p->ctx); if (Port *of = (Port *)p->tail) { p->tail = nullptr; port_unref(of); } } sh_delete(p); } }
+// One of two linked signals (mach_eventlink, src/mach.cpp) has no user any more: both are over, and who waits for either is told
+void link_end(Port *p) { for (Port *q : {(Port *)p->kobj2, p}) if (q && q->kobj) { q->kobj = q->kobj2 = 0; wake_later(&q->seq); } }
+void port_unref(Port *p) { if (--p->refs == 0) { if (p->kind == K_LINK) link_end(p); if (p->kind == K_IOOBJ) iokit_free(p); if (p->kind == K_VOUCHER && p->kobj) sh_delete((Voucher *)p->kobj); if (p->kind == K_MEM) { if (p->ctx) sh_free((void *)p->ctx); if (Port *of = (Port *)p->tail) { p->tail = nullptr; port_unref(of); } } sh_delete(p); } }
 static void news(Port *p) {                       // p has a message (or died): wake receivers and event queues
     if (p->waiters) wake_later(&p->seq); else p->seq++;
     auto tell = [](Port *q) { if (q->watched && q->rspace) { auto &e = q->rspace->events; if (std::find(e.begin(), e.end(), q) == e.end()) { port_ref(q); e.push_back(q); } wake_later(&q->rspace->evseq); } };
@@ -95,7 +97,7 @@ void notify(Port *so, i32 id, const void *body, u32 n) {      // consumes the se
     Msg *m = sh_new<Msg>(); *m = {}; m->id = id; m->size = 24 + n; m->once = true; if (n) { m->body = (u8 *)sh_alloc(n); memcpy(m->body, body, n); }
     Port *p = so; if (p->sorights) p->sorights--; post(p, m); port_unref(p);
 }
-static void no_senders(Port *p) { if (!p->srights && p->nsreq && !p->dead) { Port *n = p->nsreq; p->nsreq = nullptr; u32 b[3] = {0, 1, p->mscount}; notify(n, 70, b, 12); } }
+static void no_senders(Port *p) { if (p->kind == K_LINK && !p->srights) link_end(p); if (!p->srights && p->nsreq && !p->dead) { Port *n = p->nsreq; p->nsreq = nullptr; u32 b[3] = {0, 1, p->mscount}; notify(n, 70, b, 12); } }
 // The receiver is gone, but someone asked to be given the port then (notice 69): it goes there alive, with its messages. launchd
 // keeps its services' ports this way, and starts a service again only once it has them all back.
 static bool give_back(Port *p) {

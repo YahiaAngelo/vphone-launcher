@@ -30,6 +30,20 @@ i64 sem_wait(u32 n, const timespec *rel) {
         if (p->dead) { r = 37; break; } __atomic_add_fetch(&p->waiters, 1, 5); long q = futex_sleep(&p->seq, 0, rel ? &end : nullptr); if (q < 0 && errno == ETIMEDOUT) r = 49; __atomic_sub_fetch(&p->waiters, 1, 5); }
     put_back(p); return r;
 }
+
+// ---- linked signals (mach_eventlink): two ports, each with a count that only grows. Signalling one counts at the other, and waiting at one ends when its own count is past the number that the
+// waiter knows. iOS's sound service and the program that plays pass each piece of sound to and fro with them. Which thread belongs to a side is not checked. Answers hold the count, and the error in the top byte.
+constexpr u64 kCount = (1ull << 56) - 1; void link_end(Port *p);
+static Port *link_get(u32 n) { Locked l; Port *p = lookup(g_space, n, T_SEND); if (!p || p->kind != K_LINK) return nullptr; port_ref(p); return p; }
+static u64 link_signal(Port *p) { Locked l; Port *q = (Port *)p->kobj2; if (!p->kobj || !q) return 37; __atomic_add_fetch(&q->seq, 1, 5); const bool heard = __atomic_load_n(&q->waiters, 5); if (heard) futex_wake(&q->seq, 1 << 30); return heard ? 0 : 48; }      // 48: nobody was waiting
+u64 link_call(int nr, u64 name, u64 a, u64 b, u64 c, u64 d) {      // 496 signal(count), 497 wait(count, until, clock, option), 498 both: (count, signal's count, until, clock)
+    Port *p = link_get(name); if (!p) return 15ull << 56; u64 r = 0;
+    if (nr == 496) r = a ? 4 : link_signal(p); else {
+        if (nr == 498) r = b ? 4 : link_signal(p); const u64 until = nr == 498 ? c : b; const bool once = (nr == 498 ? 0 : d) & 1; if (r == 48) r = 0; timespec end; if (until) { const u64 now = mach_now(); end = after(until > now ? (until - now) * 125 / 3 : 0); }
+        while (!r) { const u32 v = __atomic_load_n(&p->seq, 5); if (!__atomic_load_n(&p->kobj, 5)) { r = 37; break; } if ((i32)(v - (u32)a) > 0) { a = v; break; } if (once) { r = 49; break; }
+            __atomic_add_fetch(&p->waiters, 1, 5); const long q = futex_sleep(&p->seq, v, until ? &end : nullptr); if (q < 0 && errno == ETIMEDOUT) r = 49; __atomic_sub_fetch(&p->waiters, 1, 5); } }
+    put_back(p); return r << 56 | (nr == 496 ? 0 : a & kCount);
+}
 u32 new_thread_port(u32 want) {                   // a thread's own port
     Locked l; Port *p = port_new(K_THREAD, (u64)g_space); p->kobj2 = syscall(SYS_gettid); if (!want) { u32 n = name_make_send(g_space, p); port_unref(p); return n; }
     p->srights++; g_space->names[want] = {p, T_SEND, 1}; g_space->byport[p] = want; return want;
@@ -139,6 +153,10 @@ static u32 kernel_rpc(Thread &t, u64 buf, Hdr h, Port *dest) {
     case 205: return give(SH->iomain);                                         // host_get_io_main
     case 1000: { timespec ts; clock_gettime(dest->kobj ? CLOCK_REALTIME : CLOCK_MONOTONIC, &ts); ret(0); *(u32 *)(m + 36) = ts.tv_sec; *(u32 *)(m + 40) = ts.tv_nsec; return 44; }   // clock_get_time
     case 3418: return port(sem_new(g_space, in[3]));                           // semaphore_create
+    case 4902: return ret(0);                                                  // mach_memory_entry_ownership: whose use it counts as
+    case 716200: { Locked l; Port *a = port_new(K_LINK, 1), *b = port_new(K_LINK, 1); a->kobj2 = (u64)b; b->kobj2 = (u64)a; *(u32 *)(m + 24) = 2; int i = 0; for (Port *p : {a, b}) { u32 *d = (u32 *)(m + 28 + 12 * i++); d[0] = name_make_send(g_space, p); d[1] = 0; d[2] = 17 << 16; } port_unref(a); port_unref(b); return 52 | 1u << 31; }      // mach_eventlink_create
+    case 716201: { Locked l; if (dest->kind != K_LINK) return ret(4); link_end(dest); return ret(0); }
+    case 716202: { Port *p = arg(); Drop pd{p}; return ret(dest->kind != K_LINK ? 4 : dest->kobj ? 0 : 37); } case 716203: return ret(dest->kind != K_LINK ? 4 : dest->kobj ? 0 : 37);   // which thread waits at it: taken as said
     case 3419: { Port *p = arg(); Locked l; if (p) { port_die(p); futex_wake(&p->seq); port_unref(p); } return ret(0); }
     case 3409: { u32 w = in[2]; if (w >= 16) return ret(4); return give(w == 1 ? T->task : w == 2 ? SH->host : w == 3 ? T->taskname : T->special[w]); }   // task_get_special_port
     case 3410: { Port *p = arg(); u32 w = *(u32 *)(m + 48); if (w >= 16) return ret(4); Locked l; if (T->special[w]) drop_right(T->special[w], MOVE_SEND); T->special[w] = p; return ret(0); }
@@ -181,7 +199,7 @@ static u32 kernel_rpc(Thread &t, u64 buf, Hdr h, Port *dest) {
         u32 v[130]; const u32 n = thread_words(tid, in[2], v); if (!n) return ret(4); return info(in[3], v, n); } if (h.id == 3603) return ret(5); return ret(0);
     case 3607: case 3608: case 3609: case 3613: case 3616: case 3624: case 3626: return ret(0);
     case 3610: return port(0);
-    case 3617: { u32 *k = dest->sched; const u32 n = in[3]; Locked l; if (in[2] == 1) k[0] = !n || in[4] ? 0 : 1; else if (in[2] == 2 && n >= 4) { k[0] = 2; memcpy(k + 1, in + 4, 16); } else if (in[2] == 3 && n) k[5] = in[4]; return ret(0); }   // thread_policy_set: kept for thread_policy_get
+    case 3617: { u32 *k = dest->sched; const u32 n = in[3]; Locked l; const bool was = k[0] == 2; struct Tell { Port *p; bool was; ~Tell() { if (p->kind == K_THREAD && p->kobj2 && (p->sched[0] == 2) != was) os_urgent(p->kobj2, !was); } } tell{dest, was}; if (in[2] == 1) k[0] = !n || in[4] ? 0 : 1; else if (in[2] == 2 && n >= 4) { k[0] = 2; memcpy(k + 1, in + 4, 16); } else if (in[2] == 3 && n) k[5] = in[4]; return ret(0); }   // thread_policy_set: kept for thread_policy_get, and a real-time thread goes first
     case 3618: { u32 v[4] = {0}, n = 1, def = in[4]; { Locked l; const u32 *k = dest->sched; if (in[2] == 1) { if (!def && k[0] == 2) def = 1; v[0] = def || !k[0]; }
             else if (in[2] == 2) { n = 4; if (!def && k[0] == 2) memcpy(v, k + 1, 16); else { def = 1; v[1] = 120000; v[2] = 240000; v[3] = 1; } } else if (in[2] == 3) v[0] = def ? 0 : k[5]; else return ret(in[2] == 4 ? 46 : 4); }
         if (in[3] < n) return ret(4); const u32 z = info(in[3], v, n); *(u32 *)(m + z) = def; return z + 4; }

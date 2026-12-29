@@ -147,5 +147,8 @@ int main(int argc, char **argv) {
         char home[4096], c[4096]; OK(getcwd(home, sizeof home) != nullptr); mkdir("own1", 0755); mkdir("own2", 0755); std::atomic<int> in{0}; auto work = [&](const char *d) {
             char q[4096]; OK(unshare(CLONE_FS) == 0); OK(chdir(d) == 0); in++; while (in < 2) usleep(100); const int x = open("./same", O_CREAT | O_EXCL | O_WRONLY, 0644); OK(x >= 0); close(x); OK(getcwd(q, sizeof q) && S(q) == S(home) + "/" + d); };
         std::thread p([&] { work("own1"); }), q([&] { work("own2"); }); p.join(); q.join(); OK(getcwd(c, sizeof c) && !strcmp(c, home)); struct stat x; OK(stat("own1/same", &x) == 0); OK(stat("own2/same", &x) == 0); ERR(stat("same", &x), ENOENT); }
+    {   // signal 0 only asks whether a thread is there, and ends nothing
+        std::atomic<int> tid{0}; std::atomic<bool> go{false}; std::thread p([&] { tid = (int)syscall(SYS_gettid); while (!go) usleep(500); }); while (!tid) usleep(500); OK(syscall(SYS_tgkill, getpid(), (int)tid, 0) == 0); OK(syscall(SYS_tgkill, getpid(), (int)syscall(SYS_gettid), 0) == 0);
+        go = true; p.join(); usleep(20000); ERR((int)syscall(SYS_tgkill, getpid(), (int)tid, 0), ESRCH); }
     halting(argv[0]); printf("%d of %d right%s\n", g_n - g_bad, g_n, g_bad ? "" : ": all right"); return g_bad != 0;
 }

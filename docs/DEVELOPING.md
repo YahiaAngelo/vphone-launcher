@@ -52,7 +52,7 @@ IOSRUN_TRACE=1 IOSRUN_TRACE_ONLY=locationd ios start
 | `IOSRUN_TRACE=1`, `IOSRUN_TRACE_ONLY=NAME,NAME` | Every call that these programs make |
 | `IOSRUN_OSLOG=NAME,NAME` | The programs' own system log messages; `all` for everybody's |
 | `IOSRUN_FPS=1` | How long each picture took |
-| `IOSRUN_IDLE=1` | Memory, idle programs, and which were ended |
+| `IOSRUN_IDLE=1` | Memory, idle programs, which were ended, and what of the shared region is in use |
 | `IOSRUN_BUDGET=2` | From how many GB on idle programs are ended: 4.5 on Linux, 3 on Windows; 0 for never |
 | `IOSRUN_NOAOT=1` | Without the shared translation: slow, and with far more memory |
 

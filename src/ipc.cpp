@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <fcntl.h>
+#include <set>
 #include <sys/mman.h>
 #include <unistd.h>
 Space *g_space; std::string g_shpath;
@@ -46,6 +47,16 @@ void sh_free(void *p) {
     if (!p) return; u64 a = (u64)p - 16; int c = *(u32 *)a; if (((u32 *)a)[1]) return gpu_free(a);
     if (c >= 18) for (u64 p = a + 4096, end = a + (1ull << c), n; p < end; p = n) { n = std::min<u64>(end, (p | ((64ull << 20) - 1)) + 1); if (!sh_pinned(p)) os_region_return(p, n - p); }     // give large blocks back, but for what the GPU holds on to
     *(void **)p = SH->freel[c]; SH->freel[c] = p;
+}
+// For IOSRUN_IDLE: what of the region is in use and what lies there free, in MB. Lock held.
+std::string sh_report() {
+    std::set<u64> fr; for (int c = 0; c < 48; c++) for (void *p = SH->freel[c]; p; p = *(void **)p) fr.insert((u64)p - 16);
+    std::map<int, std::pair<u64, u64>> by; u64 used = 0, idle = 0, gused = 0, gidle = 0, n = 0; char b[200]; std::string o;
+    for (u64 a = kShared + 65536; a < SH->bump;) { const u32 c = *(u32 *)a; if (c < 6 || c > 40) { a = (a | 16383) + 1; continue; } const bool f = fr.count(a); (f ? idle : used) += 1ull << c; (f ? by[c].second : by[c].first) += 1ull << c; a += 1ull << c; }
+    if (SH->gpufree) for (auto &[at, size] : *SH->gpufree) gidle += size; gused = kShared + kSharedSize - SH->end - gidle; for (auto &[pid, s] : *SH->spaces) n += !s->dead;
+    snprintf(b, sizeof b, "region: general %llu used %llu free, for the GPU %llu used %llu free; blocks (used/free)", (unsigned long long)used >> 20, (unsigned long long)idle >> 20, (unsigned long long)gused >> 20, (unsigned long long)gidle >> 20); o = b;
+    for (auto &[c, v] : by) if (v.first + v.second >= 4 << 20) { snprintf(b, sizeof b, " %lluK %llu/%llu", (1ull << c) >> 10, (unsigned long long)v.first >> 20, (unsigned long long)v.second >> 20); o += b; }
+    return o;
 }
 void ipc_init(const char *join) {
     g_shpath = join ? join : getenv("IOSRUN_SHM") ? getenv("IOSRUN_SHM") : "/dev/shm/iosrun-" + std::to_string(getpid());

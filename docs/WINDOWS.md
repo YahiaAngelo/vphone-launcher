@@ -84,7 +84,7 @@ a wait yet (`EINTR`), and a killed holder of the shared lock is noticed by its p
 Done: memory (`os_map` and the functions after it). `tools/checks/memtest.cpp` makes thousands of random changes on both systems and compares every page with a model. How Windows does it stands in `src/os_windows.cpp`; what is
 different from Linux there: ordinary memory is promised at the first touch, in chunks of 64K, so a system call must be given its addresses through `os_reachable` (the engine's own calls do not do that yet); a hole in a private view of a
 file copies the written parts, 64K at a time; memory of the shared region that is given back is emptied but stays with the region, since Windows cannot take back a part of a section. Pieces of the region that are mapped elsewhere are promised
-whole, also if hardly used. Not tested: the region joined from a second process, very many pieces, and memory running out. The debugger asks `os_maps` what lies where. Still direct: the crash report's look at memory.
+whole if they are small or a view of our own; the pages of a shared one of 4 MB or more come at the first touch. Not tested: the region joined from a second process, very many pieces, and memory running out. The debugger asks `os_maps` what lies where. Still direct: the crash report's look at memory.
 
 On Linux the engine with both parts runs real iPhone programs of iOS 26.6.2 (`df`, `vm_stat` and others, in WSL), with the same output as before the change; no whole phone was started with it yet. For the port a small part of a system is enough:
 `bin`, `sbin`, `etc`, `usr/bin`, `usr/lib`, `usr/libexec` and the library cache, 5.3 GB, read out of the .ipsw with `aeafs` and `apfsfuse` in WSL. The smallest program, `/usr/bin/truncate` without arguments, prints its usage after some 1000
@@ -321,3 +321,20 @@ it is off, together with LaunchServices' register (`com.apple.LaunchServices-*.c
 
 Tested on Windows: an iPhone 16 and an iPad (A16), slim from the start and later, Settings, Safari with a page, Photos, Maps, Notes, Calendar, `tools/checks/Xcode`. Not tested: a computer with 16 GB, slim devices on Linux.
 **Test on Linux:** `ios slim on` and a start, the switch in the app (`pc_memory` there is new), and `ios open Settings`, which opened CarPlay's hidden app of that name before.
+
+## Memory: the shared region
+
+Safari reserves 512 MB for the code of each web page and shares it, though it uses little of it. The engine puts such a block into the region, a power of two with its header, so 1 GB, and Windows was made to promise the 512 MB as soon as they were mapped. A section never gives pages back,
+so this stayed after Safari was closed. Now the fault handler brings the pages of large shared blocks when they are touched (`os_map_region`, `on_fault`). Shared memory of one slim iPhone 16, the same steps, in MB:
+
+| | Before | Now |
+| --- | --- | --- |
+| Wikipedia open | 1482 | 460 |
+| Apple's page open too | 2302 | 761 |
+| Safari and Maps closed | 2454 | 927 |
+
+What stays after an app is closed: Windows cannot take back a part of a section, so the region keeps its largest size until the phone is switched off, and uses what is free in it again (420 MB of the graphics part in that last row). `IOSRUN_IDLE=1` says every five seconds what of the region is in use and
+free, by size of block, and which programs hold the pictures.
+
+Known, older than this: a first page in Safari sometimes takes 20 s, and `videocodecd` can end with signal 11 on a page with video.
+**Test on Linux:** the engine builds, and a run with `IOSRUN_IDLE=1` prints `region:` and `surfaces:` lines. The rest of this change is in `src/os_windows.cpp` only.

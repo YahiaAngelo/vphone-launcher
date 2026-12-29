@@ -31,6 +31,10 @@ void gpu_forget(u32 surface);
 static void track(Surface *s, bool on) { gpu_track(s->r.base, (s->r.alloc + kPage - 1) & ~(kPage - 1), on); }
 void surface_track(u32 id) { if (Surface *s = get(id); s && !s->writers) track(s, true); }
 static void unref(Surface *s, u32 n = 1) { if (s->refs > n) { s->refs -= n; return; } track(s, false); if (SH->gpu) gpu_forget(s->r.id); SH->surfaces->erase(s->r.id); sh_free(s->raw); sh_free((void *)s->r.state); sh_free((void *)s->r.times); sh_delete(s); }
+std::string surface_report() {                                                 // for IOSRUN_IDLE: the pictures, and who holds most of them. Lock held
+    if (!SH->surfaces) return ""; u64 all = 0; std::map<std::string, u64> by; char b[120]; for (auto &[id, s] : *SH->surfaces) all += s->r.alloc; for (auto &[pid, sp] : *SH->spaces) for (auto &[id, n] : sp->surfs) if (Surface *s = get(id)) by[std::string(sp->name) + (sp->dead ? "+" : "")] += s->r.alloc;
+    std::vector<std::pair<u64, std::string>> v; for (auto &[n, z] : by) v.push_back({z, n}); std::sort(v.rbegin(), v.rend()); snprintf(b, sizeof b, "surfaces: %zu, %llu MB; held by", SH->surfaces->size(), (unsigned long long)all >> 20); std::string o = b;
+    for (size_t i = 0; i < v.size() && i < 8; i++) { snprintf(b, sizeof b, " %s %llu", v[i].second.c_str(), (unsigned long long)v[i].first >> 20); o += b; } return o; }
 void surface_drop(u32 id) { if (Surface *s = get(id)) unref(s); }
 void surfaces_leave(Space *sp) { auto m = std::move(sp->surfs); sp->surfs.clear(); for (auto &[id, n] : m) if (Surface *s = get(id)) unref(s, n); }
 bool surface_hold(u32 id) { Surface *s = get(id); if (s) s->refs++; return s; }

@@ -152,7 +152,7 @@ static LONG CALLBACK on_fault(EXCEPTION_POINTERS *x) {
     { Look l; auto i = at_or_after(a); if (i != g_ents.end() && i->first <= a && (write ? i->second.prot & 2 : i->second.prot)) {
         if (!i->second.v) again = promise(std::max(i->first, a & ~(kChunk - 1)), std::min(i->second.end, (a & ~(kChunk - 1)) + kChunk), page(i->second));
         else if (write && copied(i->second)) again = may_write(std::max(i->first, a & ~(kChunk - 1)), std::min(i->second.end, (a & ~(kChunk - 1)) + kChunk));
-        else { MEMORY_BASIC_INFORMATION m; again = VirtualQuery((void *)a, &m, sizeof m) && m.State == MEM_COMMIT && m.Protect & (write ? PAGE_READWRITE | PAGE_WRITECOPY : PAGE_READWRITE | PAGE_WRITECOPY | PAGE_READONLY); } } }   // it was being changed just now
+        else { MEMORY_BASIC_INFORMATION m; const u64 c = a & ~(kChunk - 1); const bool seen = VirtualQuery((void *)a, &m, sizeof m); if (seen && m.State == MEM_RESERVE) again = promise(std::max(i->first, c), std::min(i->second.end, c + kChunk), page(i->second)); else again = seen && m.State == MEM_COMMIT && m.Protect & (write ? PAGE_READWRITE | PAGE_WRITECOPY : PAGE_READWRITE | PAGE_WRITECOPY | PAGE_READONLY); } } }   // it was being changed just now
     SetLastError(e); return again ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_CONTINUE_SEARCH;
 }
 static const bool g_held = [] {
@@ -219,7 +219,8 @@ bool os_map_file(u64 at, u64 size, int prot, int fd, u64 off, int flags) {
     Change c; if (!ready(at, size, flags)) { const int e = errno; if (s) CloseHandle(s); return fail(e); } return len ? view(at, at + size, prot, s, off, len, own) : empty(at, at + size, prot, own ? PRIVATE : SHARED);
 }
 bool os_map_region(u64 at, u64 size, int prot, u64 off, bool own) {
-    size = up(size); if (off % K4 || off + size > g_region.size) return fail(EINVAL); if (!region_promise(g_region.at + off, g_region.at + off + size)) return fail(ENOMEM);   // seen from another place, a page has to be there already
+    size = up(size); if (off % K4 || off + size > g_region.size) return fail(EINVAL); if ((own || size < 4 << 20) && !region_promise(g_region.at + off, g_region.at + off + size)) return fail(ENOMEM);   // a page has to be there before it is copied
+    // The pages of a large block come when they are touched (on_fault): Safari shares 512 MB for the code of each web page, of which it uses little. One that somebody else brings may be written here even where `prot` forbids it.
     HANDLE s; if (!DuplicateHandle(GetCurrentProcess(), g_region.h, GetCurrentProcess(), &s, 0, FALSE, DUPLICATE_SAME_ACCESS)) return fail(EMFILE); Change c; if (!ready(at, size, kOver)) { const int e = errno; CloseHandle(s); return fail(e); } return view(at, at + size, prot, s, off, size, own);
 }
 u64 os_map_any(u64 size, u64 align, int prot) {
@@ -234,7 +235,7 @@ bool os_protect(u64 at, u64 size, int prot) {
 }
 void os_unneeded(u64, u64) {}                                                                     // it may be lost, it need not
 bool os_zero(u64 at, u64 size) {
-    const u64 end = at + up(size); u64 p = at; std::vector<std::pair<u64, u64>> hand; { Change c; for (auto i = at_or_after(at); i != g_ents.end() && p < end && i->first <= p; ++i) { const u64 to = std::min(end, i->second.end); if (i->second.v) hand.push_back({p, to}); else VirtualFree((void *)p, to - p, MEM_DECOMMIT); p = to; } }
+    const u64 end = at + up(size); u64 p = at; std::vector<std::pair<u64, u64>> hand; { Change c; for (auto i = at_or_after(at); i != g_ents.end() && p < end && i->first <= p; ++i) { const u64 to = std::min(end, i->second.end); if (i->second.v) for (u64 q = p, n; q < to; q = n) { MEMORY_BASIC_INFORMATION m; n = VirtualQuery((void *)q, &m, sizeof m) ? std::min(to, q + m.RegionSize) : to; if (m.State != MEM_RESERVE) hand.push_back({q, n}); } else VirtualFree((void *)p, to - p, MEM_DECOMMIT); p = to; } }
     for (auto [a, b] : hand) for (u64 q = a; q < b; q += K4) { const char *c = (const char *)q; if (*c || memcmp(c, c + 1, K4 - 1)) memset((void *)q, 0, K4); } return p >= end || fail(ENOMEM);
 }
 std::string os_maps() {
@@ -259,7 +260,7 @@ bool os_reachable(u64 at, u64 size) {
     if (!size) return true; if (at + size < at) return false; auto fill = [](u64 p, u64 end, DWORD prot) { while (p < end) { MEMORY_BASIC_INFORMATION m; if (!VirtualQuery((void *)p, &m, sizeof m)) return false; const u64 to = std::min(end, p + m.RegionSize); if (m.State == MEM_RESERVE && !promise(p, to, prot)) return false; p = to; } return true; };
     if (in_region(at)) { const u64 a = at & ~(K4 - 1), end = std::min(up(at + size), g_region.at + g_region.size); return pieces(a, end) && fill(a, end, PAGE_READWRITE); }
     Look l; u64 p = at & ~(K4 - 1); const u64 end = up(at + size); auto i = at_or_after(p); if ((p < kLow || p >= kHigh) && (i == g_ents.end() || i->first > p)) return true;   // our own
-    for (; p < end && i != g_ents.end() && i->first <= p && i->second.prot; ++i) { const u64 to = std::min(end, i->second.end); if (!i->second.v ? !fill(p, to, page(i->second)) : copied(i->second) && !may_write(p, to)) return false; p = to; } return p >= end;
+    for (; p < end && i != g_ents.end() && i->first <= p && i->second.prot; ++i) { const u64 to = std::min(end, i->second.end); if (copied(i->second) ? !may_write(p, to) : !fill(p, to, page(i->second))) return false; p = to; } return p >= end;
 }
 
 static std::string region_name(const char *path) { std::string n = "Local\\iosrun"; for (const char *c = path; *c; c++) n += *c == '/' || *c == '\\' || *c == ':' ? '-' : *c; return n; }

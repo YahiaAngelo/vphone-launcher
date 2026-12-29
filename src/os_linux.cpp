@@ -92,7 +92,9 @@ namespace { struct Alsa { void *lib = dlopen("libasound.so.2", RTLD_NOW);
     FN(int, open, (void **, const char *, int, int)); FN(int, set_params, (void *, int, int, unsigned, unsigned, int, unsigned)); FN(long, writei, (void *, const void *, unsigned long)); FN(int, recover, (void *, int, int)); FN(int, close, (void *));
 #undef FN
 }; const Alsa &alsa() { static const Alsa a; return a; } void *g_pcm; }
-bool os_sound_open(int rate) { const Alsa &a = alsa(); if (!a.open || !a.set_params || !a.writei || !a.recover || !a.close || a.open(&g_pcm, "default", 0, 0) < 0) { g_pcm = nullptr; return false; } if (a.set_params(g_pcm, 14 /* float */, 3 /* one after the other */, 2, rate, 1, 50000) < 0) { os_sound_close(); return false; } return true; }
+// PipeWire and PulseAudio look for their socket in XDG_RUNTIME_DIR. iOS programs get only the IOSRUN_ part of the computer's environment (start() in proc.cpp), so the first process puts it there. Without it there is no device
+static const bool g_runtime = [] { if (const char *d = getenv("XDG_RUNTIME_DIR")) setenv("IOSRUN_RUNTIME_DIR", d, 1); return true; }();
+bool os_sound_open(int rate) { if (const char *d = getenv("IOSRUN_RUNTIME_DIR")) setenv("XDG_RUNTIME_DIR", d, 0); const Alsa &a = alsa(); if (!a.open || !a.set_params || !a.writei || !a.recover || !a.close || a.open(&g_pcm, "default", 0, 0) < 0) { g_pcm = nullptr; return false; } if (a.set_params(g_pcm, 14 /* float */, 3 /* one after the other */, 2, rate, 1, 50000) < 0) { os_sound_close(); return false; } return true; }
 bool os_sound_write(const float *b, uint32_t n) { while (g_pcm && n) { const long k = alsa().writei(g_pcm, b, n); if (k < 0) { if (alsa().recover(g_pcm, (int)k, 1) < 0) return false; } else b += k * 2, n -= k; } return g_pcm; }
 void os_sound_close() { if (g_pcm) alsa().close(g_pcm); g_pcm = nullptr; }
 void os_urgent(int, bool) {}

@@ -119,7 +119,7 @@ Linux-only ways compile and are never taken; memory that is only reserved gets p
 The driver of a graphics card does not wait for memory to be made at the first touch, so the engine makes what it shows the GPU ready beforehand (`map` in `gpu.cpp`). The system in `systems/full` now also has what `firmware/finish.sh` adds; the driver bundle and
 the helpers were fetched with the functions of `firmware/setup.py` in WSL. Tried with a GeForce RTX 4080 SUPER only.
 
-Done: the network. `src/windows/posix/inet.cpp` makes the one that `pasta` makes on Linux: en0 with 10.0.2.15, a router and a name server, DHCP and ARP answers, IPv4 only, `IOSRUN_INTERNET=0` for none. What goes out is an ordinary socket of the PC's. What stays inside
+Done: the network. `src/windows/posix/inet.cpp` makes the one that `pasta` makes on Linux: en0 with 10.0.2.15, a router and a name server, DHCP and ARP answers, IPv4 only for the phone (but see "Safari's slow first page"), `IOSRUN_INTERNET=0` for none. What goes out is an ordinary socket of the PC's. What stays inside
 uses addresses of the phone's own in 127.0.0.0/8, so that 127.0.0.1 in the phone is not the PC's. A service of the PC's that listens on every address answers there as well; so nothing is sent inside unless one of the phone's sockets is bound at exactly that address, which costs a look at Windows' table of sockets.
 `tools/checks/nettest.cpp` checks the way out and that the PC's services on 127.0.0.1, ::1, 10.0.2.2 and 10.0.2.15 cannot be reached. Differences from Linux: programs of the PC can reach what listens inside the phone; a packet device hears only ARP answers; a port that a program of the PC's holds for itself alone
 is taken in the phone too; a datagram socket that goes from inside to outside gets a new port. As on Linux, the PC's address in its own network is an address like any other: what the PC offers to its network, the phone reaches there.
@@ -336,5 +336,17 @@ so this stayed after Safari was closed. Now the fault handler brings the pages o
 What stays after an app is closed: Windows cannot take back a part of a section, so the region keeps its largest size until the phone is switched off, and uses what is free in it again (420 MB of the graphics part in that last row). `IOSRUN_IDLE=1` says every five seconds what of the region is in use and
 free, by size of block, and which programs hold the pictures.
 
-Known, older than this: a first page in Safari sometimes takes 20 s, and `videocodecd` can end with signal 11 on a page with video.
+Known, older than this: `videocodecd` can end with signal 11 on a page with video.
 **Test on Linux:** the engine builds, and a run with `IOSRUN_IDLE=1` prints `region:` and `surfaces:` lines. The rest of this change is in `src/os_windows.cpp` only.
+
+## Safari's slow first page
+
+A first page usually takes 5 to 8 s from nothing (Safari has four programs to start), but sometimes took 14 to 25 s. In a slow one nobody worked: Safari waited for the server's certificate. The phone uses IPv4 only, and on the connection this was measured on IPv4 stalls now and then: of 45 connections
+from the PC itself to one site two took 15 s, over IPv6 none. The PC's browsers go over IPv6, so nothing is seen there.
+
+Now `src/windows/posix/inet.cpp` asks Windows for a site's IPv6 address when the phone asks for its IPv4 one, and a TCP connection to it is tried over IPv6 first, over IPv4 as well after 250 ms or when that fails; the first that is there is used. The phone goes on seeing IPv4. Not for addresses of the PC's own
+network, and not where two sites share an IPv4 address without sharing an IPv6 one. `IOSRUN_IPV6=0` turns it off. `tools/checks/sixtest.cpp` checks it.
+
+Not proven: the stalls come and go, and in the hours after the change IPv4 had none either (0 of 200), so the phone was not seen to be cured, only not slower (18 pages with it, 6 to 10 s; 9 without, 6.5 to 10 s). Datagrams (QUIC) still go over IPv4. Linux uses `pasta` and is unchanged.
+
+Open: `ios url` right after `ios home` says that all is well, but twice in some 60 times the page was not opened and the phone stayed at its home screen.

@@ -54,6 +54,7 @@ IOSRUN_TRACE=1 IOSRUN_TRACE_ONLY=locationd ios start
 | `IOSRUN_FPS=1` | How long each picture took |
 | `IOSRUN_IDLE=1` | Memory, idle programs, which were ended, and what of the shared region is in use |
 | `IOSRUN_BUDGET=2` | From how many GB on idle programs are ended: 4.5 on Linux, 3 on Windows; 0 for never |
+| `IOSRUN_IPV6=0` | Windows: connect over IPv4 only |
 | `IOSRUN_NOAOT=1` | Without the shared translation: slow, and with far more memory |
 
 In PowerShell: `$env:IOSRUN_FPS = 1; ios start`. They stay for that terminal.

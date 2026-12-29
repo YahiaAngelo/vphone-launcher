@@ -12,7 +12,7 @@
 | `ios systems [--all] [--json]` | The iPhones and iPads that a device can be, and which are ready. `--all`: with every iOS version |
 | `ios setup [MODEL \| FILE.ipsw] [--ios VERSION] [--model MODEL]` | Gets a model and its iOS ready, from Apple's download or a file. Once for each |
 | `ios create NAME [--model MODEL] [--ios VERSION]` | A new device, with the newest iOS that is ready, or VERSION |
-| `ios create NAME --slim [--keep search,photos]` | A new [slim device](#slim-devices) |
+| `ios create NAME --slim [--keep search,photos] [--all-apps]` | A new [slim device](#slim-devices). `--all-apps`: with all of Apple's apps |
 | `ios create NAME --from DEVICE` | A copy of a device that is off |
 | `ios rename DEVICE NAME` | |
 | `ios delete DEVICE [--yes]` | Deletes it with everything on it. `--yes`: without asking |
@@ -47,6 +47,9 @@ Measured on Windows with one iPhone 16 and five of Apple's apps opened, in both 
 | Ready after | 25 s | 13 s |
 
 Without `--keep`, widgets stay empty, and push notifications, Siri, Spotlight, iCloud, in-app purchases, universal links, HealthKit and what needs contacts or calendars may not work. Keep the category if your app uses it.
+A **new** slim device also comes without most of Apple's apps, about as Xcode's simulator, and takes some 860 MB less of the disk. Safari, Photos, Files, Contacts, Calendar, Reminders, Maps, Health, Wallet, Messages, Phone, Shortcuts, Passwords, Preview and Settings stay.
+The first one of an iOS version takes some minutes longer, as that system is prepared once and kept (some 3 GB). `ios slim off` brings the services back, not the apps: for those make a new device. A device that is made slim later keeps its apps.
+
 The categories are from [simslim](https://github.com/MobAI-App/simslim), which does this for Apple's simulators; `hardware` is our own.
 
 ## Your apps

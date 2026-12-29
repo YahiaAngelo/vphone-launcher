@@ -147,11 +147,12 @@ def clone(a, b):                                                                
         else: print(f'\r  Copying its files: {l.strip()} ' if tty else '  Copying its files: ' + l.strip(), end='' if tty else '\n', flush=True)
     if tty: print('\r' + ' ' * 40 + '\r', end='')
     if p.wait(): raise OSError(''.join(bad).strip()[-300:] or 'it ended with %d' % p.returncode)
+def wipe(d): disk('erase', d)
 def erase(d):
     d = os.path.realpath(d).replace('\\', '/')
     if os.path.dirname(d).lower() != os.path.realpath(HOME).replace('\\', '/').lower(): die('not a phone: ' + d)
     g = f'{HOME}/.gone-{os.getpid()}'
-    try: os.rename(d, g); disk('erase', g)                                       # out of sight first: it takes some seconds
+    try: os.rename(d, g); wipe(g)                                       # out of sight first: it takes some seconds
     except OSError as e: die(f'it could not be deleted whole: {e}')
 def translate(notes): image(notes)
 def calm(least, most):                                                          # as in ios, from the processor time of each program of the phone

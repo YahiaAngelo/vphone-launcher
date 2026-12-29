@@ -1,7 +1,10 @@
 """Slim devices: services of iOS that an app under test seldom needs do not start. That saves memory and makes a start faster. Each device has a list of its own, which launchd reads when it starts:
 var/db/com.apple.xpc.launchd/disabled.plist. The categories and what goes missing without them are from simslim (https://github.com/MobAI-App/simslim, MIT License, Copyright (c) 2026 Interlap), which does this
 for Apple's simulators; "hardware" is ours, for an iPhone starts more than a simulator. Not in it is what iOS asks for again and again when it is missing: navd, sleepd, dmd, intelligentroutingd. A service can be in several categories: it stays as long as one of them does."""
-import os, plistlib
+import glob, os, plistlib
+# Apple's apps that a new slim device goes without, about as Xcode's simulator. They are on each device's own disk, as a user may delete them. All of them com.apple.*
+APPS = '''podcasts Music freeform findmy Bridge iBooks journal Home mobilenotes Fitness weather mobilemail AppStore Translate VoiceMemos tv news measure games stocks calculator tips mobiletimer facetime MobileStore
+    compass Magnifier camera'''.split()
 CATEGORIES = {      # name: (title, what does not work without it, the services, all of them com.apple.*)
     'widgets': ('Widgets & Wallpaper', 'Home and Lock Screen widgets, wallpaper posters, and Live Activities stop updating.',
         '''PosterBoard chronod liveactivitiesd linkd'''),
@@ -49,17 +52,25 @@ CATEGORIES = {      # name: (title, what does not work without it, the services,
 }
 def off(keep=()): return {'com.apple.' + s for c in CATEGORIES if c not in keep for s in CATEGORIES[c][2].split()} - {'com.apple.' + s for c in keep for s in CATEGORIES[c][2].split()}
 def write(device, keep):
-    """Before a device starts. keep: the categories that stay on, or None for a device with everything. `slim` in the device's folder holds what was switched off here; the rest of launchd's list stays as it is."""
-    f = device + '/data/var/db/com.apple.xpc.launchd/disabled.plist'; mine = device + '/slim'; now = off(keep) if keep is not None else set()
+    """Before a device starts. keep: the categories that stay on, or None for a device with everything. The file `slim` beside launchd's holds what was switched off here; the rest of launchd's list stays as it is."""
+    f = device + '/data/var/db/com.apple.xpc.launchd/disabled.plist'; mine = os.path.dirname(f) + '/slim'; now = off(keep) if keep is not None else set()
     try: was = set(open(mine).read().split())
     except FileNotFoundError: was = set()
     try: l = plistlib.load(open(f, 'rb'))
     except FileNotFoundError: l = {}
     new = {k: v for k, v in l.items() if k not in was} | dict.fromkeys(now, True)
+    os.makedirs(os.path.dirname(f), exist_ok=True)
     if now | was: open(mine, 'w').write('\n'.join(sorted(now | was)))            # first, so that nothing stays off by accident
     if new != l:
-        os.makedirs(os.path.dirname(f), exist_ok=True)
         with open(f + '.new', 'wb') as o: plistlib.dump(new, o)
         os.replace(f + '.new', f)
     if now: open(mine, 'w').write('\n'.join(sorted(now)))
     elif was: os.unlink(mine)
+def without_apps(device, wipe):
+    """Takes APPS from the disk of a device that is off, and the register of apps, which iOS then makes anew: that takes the next start some two minutes, once. Without that the icons stay, empty."""
+    v = device + '/data/var'; gone = 0
+    for p in glob.glob(v + '/containers/Bundle/Application/*/*.app/Info.plist'):
+        with open(p, 'rb') as f: i = plistlib.load(f).get('CFBundleIdentifier', '')
+        if i.removeprefix('com.apple.') in APPS and i.startswith('com.apple.'): wipe(os.path.dirname(os.path.dirname(p))); gone += 1
+    for p in glob.glob(v + '/mobile/Containers/Data/InternalDaemon/*/Library/Caches/com.apple.LaunchServices-*.csstore'): os.unlink(p)
+    return gone

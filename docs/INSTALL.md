@@ -70,7 +70,7 @@ In the app, **Add** does the same as `install.sh`.
 3. Choose **Download** (11 GB from Apple; it can stop and go on later), or **Use a file…** for an `.ipsw` you have.
 4. Wait. iOS is unpacked and starts for the first time, which takes some 10 minutes, and your first device is there.
 
-This is done once for each model and iOS version. After that, a new device takes seconds on btrfs or XFS and about a minute on Windows. It starts in seconds on Linux and in about a minute on Windows.
+This is done once for each model and iOS version. After that, a new device takes seconds on btrfs or XFS and about a minute on Windows. It starts in about half a minute on Linux and in about a minute on Windows.
 
 In a terminal:
 

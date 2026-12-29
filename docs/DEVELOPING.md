@@ -18,6 +18,15 @@ After a change to the engine, the next start makes the shared translation of iOS
 
 `./package.sh` fits systems whose C library is as new as yours or newer, and uses their Qt. `tools/linux/old.sh FOLDER` makes the package for others: built in Ubuntu 24.04 with `podman`, with Qt inside, for glibc 2.39 or newer. `WORK=` keeps its files for the next time, `JOBS=` sets how many compilers run.
 
+## Packages from GitHub, and a release
+
+`.github/workflows/packages.yml` builds both packages on GitHub's machines with the scripts above: `tools/linux/old.sh`, and `tools/windows/build.sh` with `tools/windows/package.sh`. So neither needs a PC with that system.
+
+- **To try something:** on GitHub, Actions, Packages, **Run workflow**, and choose the branch. A pull request that changes more than documents starts it too. The packages are at the end of the run's page.
+- **A release:** put the version into `VERSION`, commit, then `git tag v$(cat VERSION)` and push the tag. That builds both from nothing and makes a **draft** release with their checksums. Write its text, try the packages, and publish it by hand.
+
+Each package is installed, opened and uninstalled on a clean system by `tools/linux/try.sh` and `tools/windows/try.sh`. No phone starts there, for iOS is Apple's and never goes to a build machine, so before publishing start one on Linux and one on Windows and run `examples/Hello`.
+
 ## Where things are
 
 | | |

@@ -16,7 +16,7 @@ K=$(sha256sum < dynarmic.patch | cut -c1-64); if [ "$(cat dynarmic/.git/patched 
     say "dynarmic with our changes"; git -C dynarmic diff > build/dynarmic-before.patch; git -C dynarmic checkout -q -f HEAD -- .; git -C dynarmic apply ../dynarmic.patch; echo "$K" > dynarmic/.git/patched; fi
 if [ ! -e third/boost/usr/include/boost/version.hpp ]; then mkdir -p third/boost/usr/include
     if [ -e /usr/include/boost/icl/interval_set.hpp ]; then ln -sfn /usr/include/boost third/boost/usr/include/boost
-    else say "Fetching boost's headers"; curl -fsSL https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.gz | tar xz -C third/boost/usr/include --strip-components=1 boost_1_92_0/boost; fi; fi
+    else say "Fetching boost's headers"; curl -fsSL --retry 3 -o third/boost.tgz https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.gz; echo "c4a3b310ddd2472416e091067166b0713be97c63f38c212c484ada022fd296ce *third/boost.tgz" | sha256sum -c --quiet -; tar xzf third/boost.tgz -C third/boost/usr/include --strip-components=1 boost_1_92_0/boost; rm third/boost.tgz; fi; fi
 # the GPU library, and metal2vulkan in the folder beside it
 take third/reims-vgpu https://github.com/YahiaAngelo/reims-vgpu.git 7d9718ab261e405991b828ff91b943183960f4c1; take third/metal2vulkan https://github.com/YahiaAngelo/metal2vulkan.git 2d97c7519965e9dd945595bd9291d570d4903b6d
 say "The engine"; [ -e build/build.ninja ] || cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release . > build/cmake.out || { tail -20 build/cmake.out; exit 1; }

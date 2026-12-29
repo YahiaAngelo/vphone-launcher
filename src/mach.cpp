@@ -164,8 +164,9 @@ static u32 kernel_rpc(Thread &t, u64 buf, Hdr h, Port *dest) {
     case 4807: { u64 a = untag(*(u64 *)&in[2]), n = *(u64 *)&in[4], b = untag(*(u64 *)&in[6]); if (Port *p; n >= 1 << 20 && !((a | b | n) & (kPage - 1)) && (p = own_view(a, n))) { const u64 from = view_block(a); const bool ok = same_bytes(a, from, n) && view(b, from, n, 3, p); { Locked l; port_unref(p); } if (ok) return ret(0); } if (T != g_space) return ret(5); return ret(os_peek((void *)b, a, n) == (ssize_t)n ? 0 : 1); }
     case 3201: { u32 ty = 0; Locked l; Entry *e = entry(T, in[2]); if (!e) return ret(15); ty = e->type; ret(0); *(u32 *)(m + 36) = ty; return 40; }
     case 3204: { extern i64 port_allocate(Space *, u32, u32 *); u32 n = 0; i64 k = port_allocate(T, in[2], &n); ret(k); *(u32 *)(m + 36) = n; return 40; }
-    case 3205: case 3206: case 3208: { extern i64 port_refs(Space *, u32, u32, i32); u32 n = in[2]; if (h.id == 3205) { Locked l; Entry *e = entry(T, n); if (!e) return ret(15); } return ret(h.id == 3208 ? port_refs(T, n, in[3], in[4]) : port_refs(T, n, h.id == 3206 ? 9 : 1, -1)); }
-    case 3207: { Locked l; Entry *e = entry(T, in[2]); u32 w = in[3]; if (!e) return ret(15); u32 r = e->type & (1u << (w + 16)) ? (w == 1 || w == 3 || w == 2 ? 1 : e->urefs) : 0; ret(0); *(u32 *)(m + 36) = r; return 40; }
+    case 3205: case 3206: case 3208: { extern i64 port_refs(Space *, u32, u32, i32); u32 n = in[2]; if (h.id == 3205 && n && n != ~0u) { Locked l; Entry *e = entry(T, n); if (!e) return ret(15); } return ret(h.id == 3208 ? port_refs(T, n, in[3], in[4]) : port_refs(T, n, h.id == 3206 || !n || n == ~0u ? 9 : 1, -1)); }
+    case 3207: { if ((!in[2] || in[2] == ~0u) && (in[3] == 0 || in[3] == 2)) { ret(0); *(u32 *)(m + 36) = 1; return 40; }      // no port, or one that has died, counts as one: WebKit's GPU program ends itself otherwise
+        Locked l; Entry *e = entry(T, in[2]); u32 w = in[3]; if (!e) return ret(15); u32 r = e->type & (1u << (w + 16)) ? (w == 1 || w == 3 || w == 2 ? 1 : e->urefs) : 0; ret(0); *(u32 *)(m + 36) = r; return 40; }
     case 3214: { Port *p = arg(); Locked l; if (p) { if (m[28 + 10] == MOVE_RECV) name_recv(T, p, *(u32 *)(m + 48)); else name_of_send(T, p); } return ret(0); }
     case 3215: { u32 d = in[3]; Port *p; Locked l; int k = copyin(T, in[2], d, &p); if (k) return ret(k); if (!p) return port(0); u32 od = d == MOVE_RECV ? 16 : d == MOVE_SONCE || d == MAKE_SONCE ? 18 : 17; return port(od == 16 ? name_recv(g_space, p) : od == 18 ? name_sonce(g_space, p) : name_of_send(g_space, p), od); }
     case 3218: case 3236: case 3210: case 3216: return ret(0);
@@ -184,7 +185,9 @@ static u32 kernel_rpc(Thread &t, u64 buf, Hdr h, Port *dest) {
     case 3618: { u32 v[4] = {0}, n = 1, def = in[4]; { Locked l; const u32 *k = dest->sched; if (in[2] == 1) { if (!def && k[0] == 2) def = 1; v[0] = def || !k[0]; }
             else if (in[2] == 2) { n = 4; if (!def && k[0] == 2) memcpy(v, k + 1, 16); else { def = 1; v[1] = 120000; v[2] = 240000; v[3] = 1; } } else if (in[2] == 3) v[0] = def ? 0 : k[5]; else return ret(in[2] == 4 ? 46 : 4); }
         if (in[3] < n) return ret(4); const u32 z = info(in[3], v, n); *(u32 *)(m + z) = def; return z + 4; }
-    case 3612: { u32 v[12]{}; if (in[2] == 4) { *(u64 *)v = dest->kobj2; *(u64 *)(v + 2) = 0; return info(in[3], v, 6); } if (in[2] == 3) { v[4] = 1; v[6] = 1; return info(in[3], v, 10); } return ret(5); }
+    case 3612: { u32 v[12]{}; if (in[2] == 4) { *(u64 *)v = dest->kobj2; *(u64 *)(v + 2) = 0; return info(in[3], v, 6); } u32 k[6]; { Locked l; memcpy(k, dest->sched, sizeof k); } const bool fixed = k[0]; if (in[2] == 3) { v[4] = 1; v[5] = fixed ? 2 : 1; v[6] = 1; return info(in[3], v, 10); }
+        if (in[2] == 10 || in[2] == 11) { if (fixed != (in[2] == 11)) return ret(46); const u32 base = std::clamp(31 + (i32)k[5], 0, 63); v[0] = 63; v[1] = base; v[2] = fixed ? 10 : base; return info(in[3], v, 5); }      // time-sharing or fixed: priorities. The software H.264 decoder starts no thread without them
+        return ret(5); }
     case 3625: return port(0);
     case 3402: return ret(5);
     case 219: case 217: {   // host_statistics64 / host_statistics
@@ -281,7 +284,7 @@ i64 port_allocate(Space *s, u32 right, u32 *out) {
 }
 static void set_remove(Port *set, Port *p) { std::erase(set->members, p); std::erase(p->sets, set); port_unref(p); port_unref(set); }
 i64 port_refs(Space *s, u32 n, u32 right, i32 delta) {   // right 9: whichever user reference it holds (deallocate)
-    Locked l; if (n == 0 || n == ~0u) return right == 9 ? 0 : 15; Entry *e = entry(s, n); if (!e) return 15; if (!delta) return 0; Port *p = e->p;
+    Locked l; if (n == 0 || n == ~0u) return right == 9 || right == 0 || right == 2 ? 0 : 15; Entry *e = entry(s, n); if (!e) return 15; if (!delta) return 0; Port *p = e->p;
     if (right == 9) right = e->type & T_SEND ? 0 : e->type & T_SONCE ? 2 : e->type & T_DEAD ? 4 : 9;
     if (right == 0 && e->type == T_DEAD) right = 4;
     switch (right) {

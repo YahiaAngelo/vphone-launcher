@@ -83,7 +83,7 @@ It does not replace a real iPhone: try your app on one before you publish it.
 
 - **App Store apps.** They are encrypted for one device. Your own builds run.
 - **The sandbox** is not enforced: an app can do here what a real iPhone would refuse. Test permissions on a real one.
-- **Sound**, and video in Safari.
+- **Sound**, and with it videos that are not muted, YouTube's for example. Muted videos play in Safari (tried on Windows).
 - **Apple's security chip and DRM**, and what needs them, such as the Weather widget's data or signing in to the App Store.
 - **Bluetooth, cellular and IPv6.** The camera and the sensors are stand-ins.
 - Some background services of iOS still stop now and then.

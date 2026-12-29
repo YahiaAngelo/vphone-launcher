@@ -336,7 +336,7 @@ so this stayed after Safari was closed. Now the fault handler brings the pages o
 What stays after an app is closed: Windows cannot take back a part of a section, so the region keeps its largest size until the phone is switched off, and uses what is free in it again (420 MB of the graphics part in that last row). `IOSRUN_IDLE=1` says every five seconds what of the region is in use and
 free, by size of block, and which programs hold the pictures.
 
-Known, older than this: `videocodecd` can end with signal 11 on a page with video.
+The crash of `videocodecd` on pages with video is solved, see "Video".
 **Test on Linux:** the engine builds, and a run with `IOSRUN_IDLE=1` prints `region:` and `surfaces:` lines. The rest of this change is in `src/os_windows.cpp` only.
 
 ## Safari's slow first page
@@ -350,3 +350,17 @@ network, and not where two sites share an IPv4 address without sharing an IPv6 o
 Not proven: the stalls come and go, and in the hours after the change IPv4 had none either (0 of 200), so the phone was not seen to be cured, only not slower (18 pages with it, 6 to 10 s; 9 without, 6.5 to 10 s). Datagrams (QUIC) still go over IPv4. Linux uses `pasta` and is unchanged.
 
 Open: `ios url` right after `ios home` says that all is well, but twice in some 60 times the page was not opened and the phone stayed at its home screen.
+
+## Video
+
+iOS has its own decoders in software for H.264 (`H264SW`) and HEVC (`VCPHEVC`) and takes them when there is no video chip. Three answers of the engine were in their way:
+
+- `thread_info` said policy 0 and knew no priorities (10, 11). H.264's decoder starts no thread then, and crashes while it cleans up: the signal 11 in `videocodecd`.
+- A surface was refused when a plane's offset and size together passed its end. HEVC's decoder counts a border around the picture into the size and points inside it. Now what is seen has to fit. A refused surface is said in `run.log`.
+- `mach_port_get_refs` of a dead port was an error. WebKit's GPU program ends itself at that, and YouTube's page with it.
+
+Tried on Windows in Safari, muted: H.264 with 360p, 720p in a stream (HLS) and 1080p at 60, HEVC with 8 and 10 bits, Apple's page. AV1: Safari refuses it, as on every iPhone without a chip for it.
+
+Open: a video that is not muted ends with "Media failed to decode", with a sound track or without, as the phone has no sound device; so YouTube's page opens and its videos do not play. After Home and back to Safari a video that was playing is gone, with the same error; the reason is not known. Not tried: full screen, videos in
+other apps, how smooth it is measured in frames.
+**Test on Linux:** a muted video in Safari; the changes are in `src/mach.cpp` and `src/gfx.cpp`, which both systems use.

@@ -19,6 +19,7 @@ The program's own files are under the MIT license ([LICENSE](LICENSE)). It uses 
 | [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), one weight of it | part of the app, for its headlines (`app/ui/bricolage.ttf`) | OFL-1.1 (`bricolage.txt`) |
 | [NSIS](https://nsis.sourceforge.io) 3.11 | makes the installer for Windows, whose first part is NSIS's own | zlib/libpng, CPL-1.0 for its LZMA |
 | [OpenAppleMacros](https://github.com/xtool-org/OpenAppleMacros) 4c5d7cad, with swift-syntax and Swift's standard library | on Windows a program of its own, for Apple's macros in `ios run`; built only by `tools/windows/build.sh macros`. On Linux not included: `ios run` takes version 1.5.0 from its release | MIT, Apache-2.0 with a runtime library exception for Swift |
+| [simslim](https://github.com/MobAI-App/simslim) | its list of services that a slim device goes without, in `tools/slim.py` | MIT (`simslim.txt`) |
 | [vphone-cli](https://github.com/Lakr233/vphone-cli) | not included: `ios setup` takes helper programs from its release | MIT |
 
 `build.sh` names the exact version of every source, which is also the offer of the source for the GPL parts. Nothing of Apple's is included; `ios setup` downloads it from Apple to the user's own computer.

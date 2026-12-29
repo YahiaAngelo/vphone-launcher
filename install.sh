@@ -23,7 +23,7 @@ if [ ${#bad[@]} != 0 ]; then echo "Missing on this computer:"; printf '  %s\n' "
 [ -e /dev/fuse ] || die "/dev/fuse is missing (the kernel's FUSE)"
 mkdir -p "$DATA" "$B" "${A%/*}" "${I%/*}" "${P%/*}"
 case $(stat -f -c %T "$DATA") in btrfs) command -v btrfs > /dev/null || die "this disk is btrfs, and the command btrfs is missing (btrfs-progs)";; xfs) ;; *) echo "Note: this disk is not btrfs or XFS, so each new phone takes some 3 GB. On those it takes almost nothing at first.";; esac
-rm -rf "$P.new"; mkdir "$P.new"; (cd "$H"; tar c --exclude=__pycache__ ios aot.sh l.sh dscsym.py install.sh VERSION README.md LICENSE LICENSES.md docs licenses app/vphone.svg build/{iosrun,view,vphone,aeafs,apfsfuse,lib} $(cd "$H"; ls -d build/qt build/qt.conf 2>/dev/null) firmware $(if [ -e "$H/.git" ]; then echo tools/{newdata,resources,services,trust,xcode,car,draw}.py tools/autolock/autolock; else echo tools; fi) examples) | tar x -C "$P.new"
+rm -rf "$P.new"; mkdir "$P.new"; (cd "$H"; tar c --exclude=__pycache__ ios aot.sh l.sh dscsym.py install.sh VERSION README.md LICENSE LICENSES.md docs licenses app/vphone.svg build/{iosrun,view,vphone,aeafs,apfsfuse,lib} $(cd "$H"; ls -d build/qt build/qt.conf 2>/dev/null) firmware $(if [ -e "$H/.git" ]; then echo tools/{newdata,resources,services,trust,xcode,car,draw,slim}.py tools/autolock/autolock; else echo tools; fi) examples) | tar x -C "$P.new"
 rm -rf "$P.old"; [ ! -e "$P" ] || mv "$P" "$P.old"; mv "$P.new" "$P"; rm -rf "$P.old"; ln -sfn "$P/ios" "$B/ios"; cp "$P/app/vphone.svg" "$I"
 cat > "$A" <<D
 [Desktop Entry]

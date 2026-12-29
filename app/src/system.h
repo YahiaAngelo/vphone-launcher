@@ -9,6 +9,7 @@ int region_owner(const QString &path);                                          
 bool region_open(Region &r, const QString &path, int pid); void region_close(Region &r);
 // As a futex: `there` is the word's address in the phone (Windows looks for sleepers by it), w is where it is here
 void region_wake(const Region &r, uint32_t *w, uint64_t there); void region_wait(const Region &r, uint32_t *w, uint64_t there, uint32_t was, int ms);
+double pc_memory();                                                                // GB of RAM in this computer
 double boot_memory(int pid);                                                      // GB
 void interrupt(QProcess *p);                                                      // Ctrl-C
 void interrupt_all(QProcess *p);                                                  // and what it has started

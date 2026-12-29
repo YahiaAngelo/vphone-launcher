@@ -14,6 +14,8 @@
 
 From 4.5 GB on (3 GB on Windows, which adds some memory of its own for every program), programs of iOS that have nothing to do are ended, as on a real iPhone.
 
+With less memory, make the device [slim](COMMANDS.md#slim-devices): on Windows it took 5 GB instead of 8.7, and 8.3 GB of what is promised instead of 13.4. The app suggests it on a computer with less than 24 GB. Not tried yet on one with 16 GB.
+
 ## Windows
 
 Download `vPhone-Launcher-VERSION-x86_64-setup.exe` from [Releases](https://github.com/YahiaAngelo/vphone-launcher/releases) and run it. It needs no administrator rights, brings its own Python and Qt, and puts the app into the Start menu and the command `ios` into new terminals.

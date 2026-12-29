@@ -22,6 +22,7 @@ void region_wait(const Region &, u32 *w, u64, u32 was, int ms) {
     thread_local HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS); thread_local u64 last = 0; const u64 t0 = GetTickCount64();
     for (;;) { const u64 t = GetTickCount64(); if (__atomic_load_n(w, __ATOMIC_ACQUIRE) != was) { last = t; return; } if (t - t0 >= (u64)ms) return; LARGE_INTEGER d; d.QuadPart = t - last < 1000 ? -20000 : -100000; SetWaitableTimer(timer, &d, 0, nullptr, nullptr, FALSE); WaitForSingleObject(timer, 100); } }
 struct Counters { PROCESS_MEMORY_COUNTERS_EX c; SIZE_T own; ULONG64 shared; };         // PROCESS_MEMORY_COUNTERS_EX2, which our headers do not have
+double pc_memory() { MEMORYSTATUSEX m{sizeof m}; return GlobalMemoryStatusEx(&m) ? double(m.ullTotalPhys) / (1 << 30) : 64; }
 double boot_memory(int pid) {                                          // what is in RAM, the shared region once. The phone's programs are those in its job (spawn.cpp)
     const HANDLE job = OpenJobObjectW(JOB_OBJECT_QUERY, FALSE, (L"iosrun-job-" + std::to_wstring(pid)).c_str()); if (!job) return 0;
     std::vector<ULONG_PTR> b(2050); auto *l = (JOBOBJECT_BASIC_PROCESS_ID_LIST *)b.data(); const bool ok = QueryInformationJobObject(job, JobObjectBasicProcessIdList, l, DWORD(b.size() * sizeof b[0]), nullptr); CloseHandle(job); if (!ok) return 0;   // closed at once: the phone ends with the last handle

@@ -308,3 +308,13 @@ A phone of the installed program took 15.7 GB, one of the project folder 4.8 GB,
    ended again, Settings, Safari, Notes and Calendar went on. The graphics process and the shared memory are not in the sum.
 
 This is shared code (`os_used` is the part for each system): **test on Linux again** that a phone runs for some minutes, and with `IOSRUN_BUDGET=3`.
+
+## Memory: slim devices
+
+`tools/slim.py` writes launchd's own list of switched-off services (`var/db/com.apple.xpc.launchd/disabled.plist`) before a device starts; launchd does the rest, and the engine knows nothing of it. Fewer programs is what helps on Windows, which charges some 30 MB
+of promised memory for each. A lower `IOSRUN_BUDGET` hardly does: 1.5 and 0.8 instead of 3 gave 0.6 GB, for services that start and are ended again.
+
+Some services must stay, as iOS asks for them again and again when they are missing, thousands of times a second: `sleepd`, `dmd`, `navd`, `intelligentroutingd`. To find others: the lines `failed lookup` in the device's `var/log/com.apple.xpc.launchd/launchd.log`, counted.
+
+Tested on Windows: an iPhone 16 and an iPad (A16), slim from the start and later, Settings, Safari with a page, Photos, Maps, Notes, Calendar, `tools/checks/Xcode`. Not tested: a computer with 16 GB, slim devices on Linux.
+**Test on Linux:** `ios slim on` and a start, the switch in the app (`pc_memory` there is new), and `ios open Settings`, which opened CarPlay's hidden app of that name before.

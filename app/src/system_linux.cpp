@@ -21,6 +21,7 @@ bool region_open(Region &r, const QString &path, int) {
 void region_close(Region &r) { if (r.base) munmap(r.base, r.size); r = {}; }
 void region_wake(const Region &, uint32_t *w, uint64_t) { syscall(SYS_futex, w, FUTEX_WAKE, 0x7fffffff, nullptr, nullptr, 0); }
 void region_wait(const Region &, uint32_t *w, uint64_t, uint32_t was, int ms) { const timespec t{ms / 1000, ms % 1000 * 1000000}; syscall(SYS_futex, w, FUTEX_WAIT, was, &t, nullptr, 0); }
+double pc_memory() { return double(sysconf(_SC_PHYS_PAGES)) * sysconf(_SC_PAGESIZE) / (1 << 30); }
 double boot_memory(int pid) {
     for (const QByteArray &l : contents(QString("/proc/%1/cgroup").arg(pid)).split('\n')) if (l.startsWith("0::")) { qint64 n = 0;
         for (const QByteArray &m : contents("/sys/fs/cgroup" + QString::fromUtf8(l.mid(3)) + "/memory.stat").split('\n')) if (m.startsWith("anon ") || m.startsWith("shmem ")) n += m.mid(m.indexOf(' ') + 1).toLongLong(); return n / 1073741824.0; } return 0; }

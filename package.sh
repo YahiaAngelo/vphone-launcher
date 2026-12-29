@@ -5,7 +5,7 @@ set -e; cd "$(dirname "$(realpath "$0")")"; V=$(cat VERSION); N=vphone-launcher-
 for f in build/{iosrun,view,vphone,aeafs,apfsfuse,lib/libreims_vgpu_c.so}; do [ -e $f ] || { echo "package.sh: $f is missing: ./build.sh first"; exit 1; }; done
 mkdir -p "$O" "$D"/{build/lib,firmware/shaders,tools,app}
 for p in iosrun view vphone aeafs apfsfuse lib/libreims_vgpu_c.so; do strip -o "$D/build/$p" build/$p; done; ln -s libreims_vgpu_c.so "$D"/build/lib/libreims_vgpu.so; ln -s build/vphone "$D/vphone-launcher"
-cp ios aot.sh l.sh dscsym.py install.sh VERSION README.md LICENSE LICENSES.md "$D"/; cp -r docs licenses "$D"/; cp app/vphone.svg "$D"/app/; cp tools/{newdata,resources,services,trust,xcode,car,draw}.py "$D"/tools/; mkdir "$D"/tools/autolock; cp tools/autolock/autolock "$D"/tools/autolock/
+cp ios aot.sh l.sh dscsym.py install.sh VERSION README.md LICENSE LICENSES.md "$D"/; cp -r docs licenses "$D"/; cp app/vphone.svg "$D"/app/; cp tools/{newdata,resources,services,trust,xcode,car,draw,slim}.py "$D"/tools/; mkdir "$D"/tools/autolock; cp tools/autolock/autolock "$D"/tools/autolock/
 cp -r firmware/{*.py,finish.sh,versions.json,models.json,helpers.sha256,*.xz,devices.txt} "$D"/firmware/; cp firmware/shaders/*.dylib "$D"/firmware/shaders/
 tar c --exclude=.build --exclude=xtool --exclude='*-host' examples | tar x -C "$D"
 if [ -n "$BUNDLE" ]; then B=$D/build/qt; mkdir -p "$B"/{lib,plugins,qml/QtQuick}; printf '[Paths]\nPrefix=qt\n' > "$D/build/qt.conf"   # what the app imports, and what that needs

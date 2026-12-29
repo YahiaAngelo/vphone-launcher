@@ -58,6 +58,7 @@ class Phone : public QObject {
     Q_PROPERTY(int island MEMBER island NOTIFY changed)                // where its Dynamic Island ends, in pixels from the top; 0: it has none
     Q_PROPERTY(double corner MEMBER corner NOTIFY changed)             // the radius of its corners, as a part of the width
     Q_PROPERTY(double memory MEMBER memory NOTIFY changed)             // GB
+    Q_PROPERTY(bool slim MEMBER slim NOTIFY changed)                 // services an app seldom needs do not start: ios slim
     Q_PROPERTY(QVariantList apps MEMBER apps NOTIFY appsChanged)
     Q_PROPERTY(QAbstractItemModel *lines READ shown CONSTANT)
     Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY filterChanged)
@@ -69,6 +70,7 @@ public:
     int wide = 1398, tall = 2034; double corner = 0.055; int island = 0; QString machine = "iPhone19,4"; QString dir, id, name, system, current, source, phase, doing; QVariantMap prefs; int angle = 0, turned = 0, recorded = -1; int lies() const { return (turned + (unfolded ? 90 : 0)) % 360; } Q_INVOKABLE void rotate(const QString &to = "next"); bool dark = false, unfolded = false, folding = false; double memory = 0; QVariantList apps; std::shared_ptr<Boot> boot;
     bool first = false; bool on() const { return !!boot; } bool folds() const { return machine == "iPhone19,4"; } QString state() const { return !busy.isEmpty() ? busy : on() ? "on" : first ? "starting" : "off"; } QAbstractItemModel *shown() { return &proxy; }
     QString filter() const { return find; } void setFilter(const QString &s) { find = s; proxy.setFilterFixedString(s); emit filterChanged(); }
+    bool slim = false; Q_INVOKABLE void setSlim(bool on) { if (slim == on) return; slim = on; emit changed(); ios({"slim", on ? "on" : "off"}); }
     void look(bool apps_too);                                          // once a second: does it run, what is on it
     Q_INVOKABLE void start(); Q_INVOKABLE void stop(); Q_INVOKABLE void restart();
     Q_INVOKABLE void run(const QString &path);                         // a project folder, an .app or an .ipa: build, install, open, follow
@@ -105,12 +107,13 @@ public:
     Q_PROPERTY(bool movable READ movable NOTIFY folderChanged)         // nothing is there yet
     Q_PROPERTY(double room READ room NOTIFY folderChanged)             // GB free there
     Q_PROPERTY(bool shares READ shares NOTIFY folderChanged)           // copies there take no room of their own
+    Q_PROPERTY(bool little READ little CONSTANT)                       // this computer has little memory: new devices are slim unless the user says otherwise
     Q_PROPERTY(bool portable READ portable NOTIFY folderChanged)       // this is an unpacked copy that is not in the app launcher
     explicit Phones(QObject *parent = nullptr); QList<Phone *> list; Phone *first = nullptr; QVariantList needs, kinds; QString wanted, wantedIos, cure, checking, clean, step;
     QString folder() const { return data(); } bool movable() const; double room() const; bool shares() const { return shares_at(data()); } bool portable() const; Q_INVOKABLE void check(); Q_INVOKABLE void mend(); Q_INVOKABLE void moveTo(const QString &to); Q_INVOKABLE void install();
     Q_INVOKABLE static void copy(const QString &text); Q_INVOKABLE static void show(const QString &path); double part = -1; int copied = -1; bool working = false, elsewhere = false; void outside();
     Phone *find(const QString &id) const;
-    Q_INVOKABLE void create(const QString &name, const QString &from, const QString &model = QString(), const QString &version = QString()); Q_INVOKABLE void want(const QString &model, const QString &version = QString()); Q_INVOKABLE void remove(Phone *p); Q_INVOKABLE QString free(const QString &name) const;
+    Q_INVOKABLE void create(const QString &name, const QString &from, const QString &model = QString(), const QString &version = QString(), bool slim = false); bool little() const { return pc_memory() < 24; } Q_INVOKABLE void want(const QString &model, const QString &version = QString()); Q_INVOKABLE void remove(Phone *p); Q_INVOKABLE QString free(const QString &name) const;
     Q_INVOKABLE static QString fileOf(const QUrl &u) { return u.toLocalFile(); }
     Q_INVOKABLE void setup(const QString &file); Q_INVOKABLE void stopSetup();
     static QString root(), data(bool again = false);

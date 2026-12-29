@@ -28,9 +28,11 @@ Most answers are in the device's log. In the window: **Open folder** on the devi
 ios -d my-phone start
 ```
 
+If your computer has little memory, make the device [slim](COMMANDS.md#slim-devices).
+
 **It does not start, or the screen stays black.** Check that your graphics driver is new and has Vulkan. Then look at the end of `run.log`.
 
-**Windows says it is out of memory.** Windows counts what programs were promised, some 16 GB for a device. Close other programs, or let Windows choose the size of the page file.
+**Windows says it is out of memory.** Windows counts what programs were promised, some 16 GB for a device. Close other programs, or let Windows choose the size of the page file. A [slim](COMMANDS.md#slim-devices) device was promised 8 GB.
 
 ## An app
 

@@ -361,6 +361,6 @@ iOS has its own decoders in software for H.264 (`H264SW`) and HEVC (`VCPHEVC`) a
 
 Tried on Windows in Safari, muted: H.264 with 360p, 720p in a stream (HLS) and 1080p at 60, HEVC with 8 and 10 bits, Apple's page. AV1: Safari refuses it, as on every iPhone without a chip for it.
 
-Open: a video that is not muted ends with "Media failed to decode", with a sound track or without, as the phone has no sound device; so YouTube's page opens and its videos do not play. After Home and back to Safari a video that was playing is gone, with the same error; the reason is not known. Not tried: full screen, videos in
-other apps, how smooth it is measured in frames.
+Open: a video that is not muted ends with "Media failed to decode", with a sound track or without, as the phone has no sound device; so YouTube's page opens and its videos do not play. After Home and back to Safari a video that was playing is gone, with the same error; the reason is not known. Not tried: full screen, videos in other apps, the iPad, how smooth it is in numbers.
+
 **Test on Linux:** a muted video in Safari; the changes are in `src/mach.cpp` and `src/gfx.cpp`, which both systems use.

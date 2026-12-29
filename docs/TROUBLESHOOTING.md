@@ -32,6 +32,8 @@ If your computer has little memory, make the device [slim](COMMANDS.md#slim-devi
 
 **It does not start, or the screen stays black.** Check that your graphics driver is new and has Vulkan. Then look at the end of `run.log`.
 
+**There is no sound on Linux.** The program plays through ALSA's `default` device: `speaker-test -c 2 -l 1` should be heard. With PipeWire that needs the package `pipewire-alsa`. If `run.log` says `this computer plays no sound`, the device was not found; turn the phone off and on after a change.
+
 **Windows says it is out of memory.** Windows counts what programs were promised, some 16 GB for a device. Close other programs, or let Windows choose the size of the page file. A [slim](COMMANDS.md#slim-devices) device was promised 8 GB.
 
 ## An app

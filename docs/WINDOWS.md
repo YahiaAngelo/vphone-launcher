@@ -170,7 +170,23 @@ Not known yet: how the translation image is shared, how fast a new process is wi
 
 ## Tested on Linux
 
-On December 27 and 28, 2026, for release 0.1.0, same PC (Omarchy, i7-14700K, RTX 4080 SUPER), with new phones: iPhone Duo (iOS 27.1) and iPhone 16 (26.6.2). Compared with `d70a9e8` where something failed.
+On December 30, 2026, the slim devices, video and sound, same PC (Omarchy, i7-14700K, RTX 4080 SUPER, PipeWire), with new phones: iPhone 16 and iPad (A16) with 26.6.2, iPhone Duo with 27.1.
+
+| | |
+|---|---|
+| Ten minutes of use | Settings, Safari with five sites, an app of ours, Photos, 17 rounds on an iPhone 16: no program crashed, the home screen never started again. `analyticsd` crashes three times in a phone's first start, as with 0.1.0 |
+| As in 0.1.0 | `examples/Hello`, `ios debug` with a breakpoint, `THREADS OK`, `FILES OK`, `XCODE OK`, all 8 programs of `checks.sh` |
+| Against 0.1.0 | Lock screen after 15 s, both. Memory with three apps opened 6.1 GB, before 5.8. Settings scrolls with 118 frames a second |
+| Slim | `create --slim` (the first one took 1 min 47 s), `slim on`, `off`, `--keep photos`, each with a start; the switches in the app. Lock screen after 9 s, memory with the same apps 3.2 GB |
+| Video | In Safari H.264 and HEVC (`hvc1`; Safari refuses `hev1`, as on a real iPhone), YouTube |
+| Sound | `tools/checks/Sound` through PipeWire: two tones without a gap (in two of three runs the recording ended before the second tone did). YouTube 24 s without a dropout. iPad: a trailer in Safari, 30 s; it is quieter there, and steady tones are turned down to almost nothing. Duo: both tones, and the trailer while unfolded |
+| Not tried | An older device of the user's, PulseAudio without PipeWire, sound of several devices at once |
+
+Wrong and changed: the phone was silent, as iOS's programs did not know where the computer's sound service is (`XDG_RUNTIME_DIR`, in `src/os_linux.cpp`). `tools/build.sh`, `checks.sh` and `fps.sh` had one folder written in them.
+
+### For release 0.1.0
+
+On December 27 and 28, 2026, same PC (Omarchy, i7-14700K, RTX 4080 SUPER), with new phones: iPhone Duo (iOS 27.1) and iPhone 16 (26.6.2). Compared with `d70a9e8` where something failed.
 
 | | |
 |---|---|
@@ -319,8 +335,7 @@ Some services must stay, as iOS asks for them again and again when they are miss
 A new slim device is a copy of `systems/ID/slim`, which `slim_base` in `ios` makes once from the clean phone. Apple's removable apps are on each device's own disk (`var/containers/Bundle/Application`). The helper in the phone refuses to uninstall them, so their folders are taken away while
 it is off, together with LaunchServices' register (`com.apple.LaunchServices-*.csstore`), which iOS makes anew at the next start: two minutes, once. With the old register the icons stay, empty.
 
-Tested on Windows: an iPhone 16 and an iPad (A16), slim from the start and later, Settings, Safari with a page, Photos, Maps, Notes, Calendar, `tools/checks/Xcode`. Not tested: a computer with 16 GB, slim devices on Linux.
-**Test on Linux:** `ios slim on` and a start, the switch in the app (`pc_memory` there is new), and `ios open Settings`, which opened CarPlay's hidden app of that name before.
+Tested on Windows: an iPhone 16 and an iPad (A16), slim from the start and later, Settings, Safari with a page, Photos, Maps, Notes, Calendar, `tools/checks/Xcode`. Not tested: a computer with 16 GB.
 
 ## Memory: the shared region
 
@@ -337,7 +352,7 @@ What stays after an app is closed: Windows cannot take back a part of a section,
 free, by size of block, and which programs hold the pictures.
 
 The crash of `videocodecd` on pages with video is solved, see "Video".
-**Test on Linux:** the engine builds, and a run with `IOSRUN_IDLE=1` prints `region:` and `surfaces:` lines. The rest of this change is in `src/os_windows.cpp` only.
+The rest of this change is in `src/os_windows.cpp` only.
 
 ## Safari's slow first page
 
@@ -365,8 +380,6 @@ Videos that are not muted, YouTube's among them, play since there is sound, see 
 
 Not tried: full screen, videos in other apps, how smooth it is in numbers.
 
-**Test on Linux:** a muted video in Safari; the changes are in `src/mach.cpp` and `src/gfx.cpp`, which both systems use.
-
 ## Sound
 
 iOS loads drivers for sound devices as plug-ins. Ours is `firmware/sound` (`build.sh` there builds it, without an SDK): one speaker, two channels, 48000 Hz. `ios start` puts it into the system. It hands what iOS plays to the engine (call 9001), `src/sound.cpp` keeps 40 ms of it and gives it to Windows (`waveOut`) or Linux (ALSA, if there is one).
@@ -388,8 +401,8 @@ Open:
 - `failed to run DSP with error 'excp'` in the log with every piece: Apple's protection for the speaker does not run here. The sound passes it unchanged, on the iPad without a gap.
 - There is no microphone.
 
-Not tried: the iPhone Duo, volume and mute, sound that a page makes itself (Web Audio), several devices that play at once.
+Not tried on Windows: the iPhone Duo. On neither system: volume and mute, sound that a page makes itself (Web Audio), several devices that play at once.
 
 `IOSRUN_SOUND=off` plays nothing, `IOSRUN_SOUND=FILE` writes the samples to a file (32-bit floats, two channels, 48000 Hz).
 
-**Test on Linux:** nothing of this was built or tried there. The parts for both systems are `src/sound.cpp`, `src/mach.cpp`, `src/ipc.cpp`, `src/kern.cpp`, `src/iokit.cpp` and `speaker()` in `ios`; the output is in `src/os_linux.cpp`.
+The parts for both systems are `src/sound.cpp`, `src/mach.cpp`, `src/ipc.cpp`, `src/kern.cpp`, `src/iokit.cpp` and `speaker()` in `ios`; the output on Linux is in `src/os_linux.cpp`. `tools/checks/Sound` plays two tones, and `tools/checks/sound.py` finds the gaps in what `IOSRUN_SOUND=FILE` wrote.

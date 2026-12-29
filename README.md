@@ -21,7 +21,7 @@ nothing has to boot in a virtual machine. Graphics go to your graphics card thro
 - **Try** dark mode, text sizes, accessibility settings, rotation and folding with a switch each.
 - **Script** it all: taps, pictures of the screen and settings are commands.
 
-> **State:** young: 0.1.0 is the first release, a beta. It was tried on one PC, see [What was tried](#what-was-tried).
+> **State:** young, a beta. It was tried on one PC, see [What was tried](#what-was-tried).
 
 ## Get started
 
@@ -75,7 +75,7 @@ Xcode and Swift projects also need [the Swift tools](docs/APPS.md#set-up-the-swi
 | Memory | 16 GB should do for one device | 32 GB, or a large page file |
 | Free disk space | 37 GB to set up, 24 GB of it stays in use | 45 GB to set up, 23 GB of it stays in use |
 
-A running device takes about 5 GB of memory on Linux and 8 to 9 GB on Windows. A [slim device](docs/COMMANDS.md#slim-devices) took 5 GB on Windows. [The details](docs/INSTALL.md#requirements).
+A running device takes about 5 GB of memory on Linux and 8 to 9 GB on Windows. A [slim device](docs/COMMANDS.md#slim-devices) needs about 40 % less. [The details](docs/INSTALL.md#requirements).
 
 ## What does not work
 
@@ -83,7 +83,7 @@ It does not replace a real iPhone: try your app on one before you publish it.
 
 - **App Store apps.** They are encrypted for one device. Your own builds run.
 - **The sandbox** is not enforced: an app can do here what a real iPhone would refuse. Test permissions on a real one.
-- **Some sound.** On Windows videos in Safari, YouTube and an app's own sound are heard, with a short gap now and then; iOS's short system sounds are not, and there is no microphone. On Linux sound is not tested yet.
+- **Some sound.** Videos in Safari, YouTube and an app's own sound are heard, on Windows with a short gap now and then. iOS's short system sounds are not, and there is no microphone.
 - **Apple's security chip and DRM**, and what needs them, such as the Weather widget's data or signing in to the App Store.
 - **Bluetooth, cellular and IPv6.** The camera and the sensors are stand-ins.
 - Some background services of iOS still stop now and then.

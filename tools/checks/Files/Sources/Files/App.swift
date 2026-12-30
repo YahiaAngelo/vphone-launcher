@@ -37,6 +37,11 @@ func queue() -> String {
     write(b[1], &c, 1); usleep(50_000); if Set((0..<4).map { _ in ask(0).1.ident }).count != 2 { return "BAD: one file hides the other" }
     read(a[0], &c, 1); read(b[0], &c, 1); if ask(0).0 != 0 || ask(20).0 != 0 { return "BAD: ready after it was read" }
     write(b[1], &c, 1); if ask(500).1.ident != UInt(b[0]) { return "BAD: no event after a rest" }
+    // with EV_CLEAR only new bytes are told of, also while the old ones stay unread (Realm never reads its pipe)
+    var p: [Int32] = [0, 0]; pipe(&p); read(b[0], &c, 1)
+    var k = kevent(ident: UInt(p[0]), filter: Int16(EVFILT_READ), flags: UInt16(EV_ADD | EV_CLEAR), fflags: 0, data: 0, udata: nil); kevent(q, &k, 1, nil, 0, nil)
+    for i in 1...3 { write(p[1], &c, 1); let r = ask(500); if r.0 != 1 || r.1.data != i { return "BAD: new bytes are not told of (\(i): \(r.0) events, \(r.1.data) bytes)" }; if ask(50).0 != 0 { return "BAD: old bytes are told of again" } }
+    close(p[0]); close(p[1]); write(b[1], &c, 1)
     read(b[0], &c, 1); close(a[1]); let e = ask(500); if e.0 != 1 || e.1.flags & UInt16(EV_EOF) == 0 || ask(0).1.flags & UInt16(EV_EOF) == 0 { return "BAD: the end is not told" }
     return "OK"
 }

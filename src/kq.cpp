@@ -109,11 +109,16 @@ static void drop(Knote *n) {
     if (n->port) { Locked l; Port *p = n->port; n->port = nullptr; bool more = false; for (auto &[s, m] : g_live) more |= m->port == p; if (!more) p->watched = false; port_unref(p); }
     if (n->waiters) { n->woken = true; n->kq->cv.notify_all(); } else delete n;
 }
+// Who asks with CLEAR hears of new bytes only, also while the old ones lie there unread: Realm never empties its pipe, and was told of it without end. Linux can wait for that; what Windows has in its place (events.cpp) cannot, and tells again.
+#ifndef EPOLLET
+constexpr u32 EPOLLET = 0;
+#endif
+static bool edge(Knote *n) { return EPOLLET && n->k.filter == -1 && (n->k.flags & (CLEAR | DISPATCH | ONESHOT)) == CLEAR; }
 static int watch_fd(Knote *n, u32 events, int src) {
-    need_events(); n->fd = src >= 0 ? src : fcntl((int)n->k.ident, F_DUPFD_CLOEXEC, 5000); if (n->fd < 0) return EBADF; epoll_event e{events | EPOLLONESHOT, {.u64 = n->serial}};
+    need_events(); n->fd = src >= 0 ? src : fcntl((int)n->k.ident, F_DUPFD_CLOEXEC, 5000); if (n->fd < 0) return EBADF; epoll_event e{events | (edge(n) ? (u32)EPOLLET : (u32)EPOLLONESHOT), {.u64 = n->serial}};
     if (epoll_ctl(g_ep, EPOLL_CTL_ADD, n->fd, &e)) { if (errno == EPERM) { n->active = true; return 0; } return errno; } return 0;
 }
-static void rearm(Knote *n) { if (n->fd >= 0) { epoll_event e{(n->k.filter == -13 ? (n->k.fflags & ~n->told & 0x800 ? (u32)EPOLLOUT : 0u) | (n->k.fflags & ~n->told & 2 ? (u32)EPOLLRDHUP : 0u) : n->k.filter == -2 ? EPOLLOUT : EPOLLIN | (n->k.filter == -5 ? 0u : (u32)EPOLLRDHUP)) | (u32)EPOLLONESHOT, {.u64 = n->serial}}; if (epoll_ctl(g_ep, EPOLL_CTL_MOD, n->fd, &e)) n->active = true; } }
+static void rearm(Knote *n) { if (n->fd >= 0) { epoll_event e{(n->k.filter == -13 ? (n->k.fflags & ~n->told & 0x800 ? (u32)EPOLLOUT : 0u) | (n->k.fflags & ~n->told & 2 ? (u32)EPOLLRDHUP : 0u) : n->k.filter == -2 ? EPOLLOUT : EPOLLIN | (n->k.filter == -5 ? 0u : (u32)EPOLLRDHUP)) | (edge(n) ? (u32)EPOLLET : (u32)EPOLLONESHOT), {.u64 = n->serial}}; if (epoll_ctl(g_ep, EPOLL_CTL_MOD, n->fd, &e)) n->active = true; } }
 extern std::atomic<bool> g_noted[5000];
 static int attach(Knote *n) {                     // a Linux errno, or 0
     if ((n->k.filter >= -2 || n->k.filter == -4 || n->k.filter == -13) && n->k.ident < 5000) g_noted[n->k.ident] = true;
@@ -186,7 +191,7 @@ static int collect(Kq *q, Kev *out, int max, u32 only, u64 data, u64 *resid, boo
         if (n->k.filter == -6 || n->k.filter == -7 || (n->k.flags & CLEAR)) n->odata = 0;
         if (n->k.filter != -17 && (n->k.filter != -10 || (n->k.flags & CLEAR))) n->active = still; if (n->k.filter == -10 && (n->k.flags & CLEAR)) n->off = 0; if (n->k.filter == -17) n->active = false;
         if (n->k.filter == -5) { if (o.fflags & 0x80000000u) o.flags |= ONESHOT; else n->off = 0; }
-        if (o.flags & ONESHOT) { if ((n->k.flags & (DISPATCH | SPECIFIC)) == (DISPATCH | SPECIFIC)) { n->defer = true; n->enabled = n->active = false; } else drop(n); } else { if (n->k.flags & DISPATCH) n->enabled = false; else if (n->fd >= 0) rearm(n); }
+        if (o.flags & ONESHOT) { if ((n->k.flags & (DISPATCH | SPECIFIC)) == (DISPATCH | SPECIFIC)) { n->defer = true; n->enabled = n->active = false; } else drop(n); } else { if (n->k.flags & DISPATCH) n->enabled = false; else if (n->fd >= 0 && !edge(n)) rearm(n); }
     }
     return c;
 }

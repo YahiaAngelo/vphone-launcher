@@ -1,6 +1,6 @@
 """Slim devices: services of iOS that an app under test seldom needs do not start. That saves memory and makes a start faster. Each device has a list of its own, which launchd reads when it starts:
 var/db/com.apple.xpc.launchd/disabled.plist. The categories and what goes missing without them are from simslim (https://github.com/MobAI-App/simslim, MIT License, Copyright (c) 2026 Interlap), which does this
-for Apple's simulators; "hardware" is ours, for an iPhone starts more than a simulator. Not in it is what iOS asks for again and again when it is missing: navd, sleepd, dmd, intelligentroutingd. A service can be in several categories: it stays as long as one of them does."""
+for Apple's simulators; "hardware" is ours, for an iPhone starts more than a simulator. Not in it is what iOS asks for again and again when it is missing: navd, sleepd, dmd, intelligentroutingd. Nor nanoregistryd, the register of Apple Watches: tccd waits for it at the first question about a permission, and so does the app that asked (a new device's Safari, until iOS ended it). A service can be in several categories: it stays as long as one of them does."""
 import glob, os, plistlib
 # Apple's apps that a new slim device goes without, about as Xcode's simulator. They are on each device's own disk, as a user may delete them. All of them com.apple.*
 APPS = '''podcasts Music freeform findmy Bridge iBooks journal Home mobilenotes Fitness weather mobilemail AppStore Translate VoiceMemos tv news measure games stocks calculator tips mobiletimer facetime MobileStore
@@ -44,7 +44,7 @@ CATEGORIES = {      # name: (title, what does not work without it, the services,
         accessibility.axassetsd ClipServices.clipserviced'''),
     'hardware': ('Watch, Find My, NFC, repair, updates', 'What needs a real iPhone, an Apple Watch or AirTags: pairing, Find My, NFC, software updates, private relay.',
         '''icloud.searchpartyd routined PerfPowerServices cloudpaird analyticsd analyticsagent transparencyd wirelessinsightsd PowerUIAgent WirelessRadioManager milod safetyalertsd
-        icloud.findmydeviced findmy.findmybeaconingd icloud.fmflocatord nanoregistryd nanoregistrylaunchd nanoprefsyncd.2 nanotimekitcompaniond nanobackupd nanosystemsettingsd nptocompaniond
+        icloud.findmydeviced findmy.findmybeaconingd icloud.fmflocatord nanoregistrylaunchd nanoprefsyncd.2 nanotimekitcompaniond nanobackupd nanosystemsettingsd nptocompaniond
         visioncompaniond frauddefensed symptomsd symptomsd-diag watchlistd audioanalyticsd ospredictiond anomalydetectiond powerexperienced uarpd uarpassetmanagerd accessoryupdaterd bluetoothuserd
         managedappdistributiond mobilerepaird corerepaird dt.remotepairingdeviced mobile.softwareupdated softwareupdateservicesd appplaceholdersyncd CommCenterMobileHelper softposreaderd ndoagent
         batteryintelligenced memory-maintenance cmfsyncagent nfcd seld seserviced atc ptpd OTACrashCopier watchpresenced timesync.audioclocksyncd magicswitchd.companion MobileInternetSharing

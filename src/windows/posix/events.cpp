@@ -23,12 +23,12 @@ static i64 has(HANDLE h) { DWORD n = 0; if (PeekNamedPipe(h, nullptr, 0, nullptr
 static i64 room(HANDLE h) { LocalInfo i; if (!local(h, i)) return kRoom; return i.state != 3 ? -1 : i.writable; }
 bool pipe_wait(HANDLE h, int ms) { OVERLAPPED o{}; o.hEvent = mine(); DWORD k; char c; if (ReadFile(h, &c, 0, &k, &o) || GetLastError() != ERROR_IO_PENDING) return true; if (GetOverlappedResultEx(h, &o, &k, ms < 0 ? INFINITE : ms, TRUE)) return true; const DWORD e = GetLastError(); if (e != WAIT_TIMEOUT && e != WAIT_IO_COMPLETION) return true; CancelIoEx(h, &o); GetOverlappedResult(h, &o, &k, TRUE); if (e == WAIT_IO_COMPLETION) { errno = EINTR; return false; } return true; }
 i64 pipe_io(File &f, void *p, size_t n, bool out) {
-    DWORD e; if (!out) { if (f.fl & O_NONBLOCK) { const i64 k = has(f.h); if (!k) return bad(EAGAIN); if (k < 0) return 0; } const i64 r = whole(f.h, p, (DWORD)std::min<size_t>(n, 1 << 30), false, e); return r >= 0 ? r : gone(e) ? 0 : bad(err_of(e)); }
-    size_t done = 0; while (done < n) { size_t k = std::min<size_t>(n - done, kPart); if (f.fl & O_NONBLOCK) { const i64 m = room(f.h); if (m < 0) { errno = EPIPE; return done ? (i64)done : -1; } if (!m || (n <= 4096 && m < (i64)n)) return done ? (i64)done : bad(EAGAIN); k = std::min<size_t>(k, m); } const i64 r = whole(f.h, (char *)p + done, (DWORD)k, true, e); if (r < 0) return done ? (i64)done : bad(gone(e) ? EPIPE : err_of(e)); done += r; } return done;
+    DWORD e; if (!out) { if (f.fl & O_NONBLOCK) { const i64 k = has(f.h); if (!k) return bad(EAGAIN); if (k < 0) return 0; } const i64 r = whole(f.h, p, (DWORD)std::min<size_t>(n, 1 << 30), false, e); if (r > 0) f.count += r; return r >= 0 ? r : gone(e) ? 0 : bad(err_of(e)); }
+    size_t done = 0; while (done < n) { size_t k = std::min<size_t>(n - done, kPart); if (f.fl & O_NONBLOCK) { const i64 m = room(f.h); if (m < 0) { errno = EPIPE; return done ? (i64)done : -1; } if (!m || (n <= 4096 && m < (i64)n)) return done ? (i64)done : bad(EAGAIN); k = std::min<size_t>(k, m); } const i64 r = whole(f.h, (char *)p + done, (DWORD)k, true, e); if (r < 0) return done ? (i64)done : bad(gone(e) ? EPIPE : err_of(e)); done += r; posix_wrote(); } return done;
 }
 
 // ---- pipes with a name. The file is only a mark; who opens it shares memory and an event ("there is something") that are named after it. Whether anybody reads or writes is told by two more events, which exist as long as somebody holds them: Windows lets go of them also when a program dies.
-struct Ring { u32 at, n; u8 d[65536]; };
+struct Ring { u64 sum; u32 at, n; u8 d[65536]; };      // sum: all that was ever written
 static bool exists(const S &n) { const HANDLE h = OpenEventA(SYNCHRONIZE, FALSE, n.c_str()); if (h) CloseHandle(h); return h; }
 static Ring *ring_of(File &f) { Ring *r = f.ring; if (!r && f.h2) { r = (Ring *)MapViewOfFile(f.h2, FILE_MAP_ALL_ACCESS, 0, 0, 0); Ring *was = nullptr; if (r && !f.ring.compare_exchange_strong(was, r)) { UnmapViewOfFile(r); r = was; } } return r; }
 struct Alone { HANDLE m; Alone(File &f) : m(f.more[0]) { WaitForSingleObject(m, INFINITE); } ~Alone() { ReleaseMutex(m); } };
@@ -42,8 +42,8 @@ i64 fifo_io(File &f, void *p, size_t n, bool out) {
     Ring *r = ring_of(f); if (!r) return bad(EIO); constexpr u32 z = sizeof r->d; size_t done = 0; for (;;) {
         if (out && !exists(f.name + "-r")) return done ? (i64)done : bad(EPIPE);
         { Alone l(f); if (!out && r->n) { const u32 k = (u32)std::min<size_t>(n, r->n), a = std::min(k, z - r->at); memcpy(p, r->d + r->at, a); memcpy((u8 *)p + a, r->d, k - a); r->at = (r->at + k) % z; r->n -= k; f.shut = true; if (!r->n) ResetEvent(f.h); return k; }
-          if (out && r->n < z && (n > 4096 || z - r->n >= n)) { const u32 to = (r->at + r->n) % z, k = (u32)std::min<size_t>(n - done, z - r->n), a = std::min(k, z - to); memcpy(r->d + to, (u8 *)p + done, a); memcpy(r->d, (u8 *)p + done + a, k - a); r->n += k; done += k; SetEvent(f.h); } }
-        if (out && done == n) return done; if (!out && !exists(f.name + "-w")) return 0; if (f.fl & O_NONBLOCK) return done ? (i64)done : bad(EAGAIN);
+          if (out && r->n < z && (n > 4096 || z - r->n >= n)) { const u32 to = (r->at + r->n) % z, k = (u32)std::min<size_t>(n - done, z - r->n), a = std::min(k, z - to); memcpy(r->d + to, (u8 *)p + done, a); memcpy(r->d, (u8 *)p + done + a, k - a); r->n += k; r->sum += k; done += k; SetEvent(f.h); } }
+        if (out && done) posix_wrote(); if (out && done == n) return done; if (!out && !exists(f.name + "-w")) return 0; if (f.fl & O_NONBLOCK) return done ? (i64)done : bad(EAGAIN);
         if ((out ? SleepEx(1, TRUE) : WaitForSingleObjectEx(f.h, 20, TRUE)) == WAIT_IO_COMPLETION) return done ? (i64)done : bad(EINTR); }
 }
 static short fifo_ready(File &f) {
@@ -98,7 +98,8 @@ short posix_ready(File &f, short want) {
 }
 
 // ---- epoll. Windows is asked to ring for each file that has nothing yet; then all are looked at again. Reads that wait belong to the thread that began them, so only the waiting thread begins them.
-struct Watch { FileP f; u32 ev; u64 data; bool armed; HANDLE bell = nullptr, wait = nullptr; OVERLAPPED o{}; bool reading = false; HANDLE on = nullptr; };
+// EPOLLET: a pipe is told of once for the bytes in it, and again when more have come. While old ones lie there Windows has nothing to ring with: a write of this process does it, and what others write is looked for
+struct Watch { FileP f; u32 ev; u64 data; bool armed; i64 seen = -1; short ends = 0; int rest = 1; HANDLE bell = nullptr, wait = nullptr; OVERLAPPED o{}; bool reading = false; HANDLE on = nullptr; };
 struct Epoll { std::mutex mu; std::map<int, std::unique_ptr<Watch>> w; HANDLE wake = CreateEventW(nullptr, FALSE, FALSE, nullptr); ~Epoll() { CloseHandle(wake); } };
 static VOID CALLBACK ring(void *e, BOOLEAN) { SetEvent((HANDLE)e); }
 static void quiet(Watch &w) { if (w.wait) { UnregisterWaitEx(w.wait, INVALID_HANDLE_VALUE); w.wait = nullptr; } if (w.reading) { DWORD k; CancelIoEx(w.f->h, &w.o); GetOverlappedResult(w.f->h, &w.o, &k, TRUE); w.reading = false; } if (w.bell) { CloseHandle(w.bell); w.bell = nullptr; } }
@@ -116,17 +117,24 @@ void posix_closed(const FileP &f) {
     if (f->kind == File::DISK || f->kind == File::DIR) return; std::lock_guard g(g_mu); std::vector<std::shared_ptr<Epoll>> all; for (auto &w : g_all) if (auto e = w.lock()) all.push_back(e); long in = 1; for (auto &e : all) { std::lock_guard l(e->mu); for (auto &[fd, w] : e->w) in += w->f == f; } if (f.use_count() > in) return;
     for (auto &e : all) { std::lock_guard l(e->mu); for (auto i = e->w.begin(); i != e->w.end();) if (i->second->f == f) { quiet(*i->second); i = e->w.erase(i); } else ++i; }
 }
+static std::atomic<bool> g_edges;
+static bool edgy(const File &f) { return f.kind == File::PIPE ? !(f.fl & 3) : f.kind == File::FIFO && (f.fl & 3) != O_WRONLY; }
+static i64 arrived(File &f) { if (f.kind == File::FIFO) { Alone l(f); return ring_of(f)->sum; } const i64 read = f.count; return read + std::max<i64>(has(f.h), 0); }
+static bool news(Watch &w, short r) {
+    const i64 all = arrived(*w.f); const short ends = r & (POLLHUP | POLLERR | POLLRDHUP) & ~w.ends; const bool y = all > w.seen || ends; w.seen = all; w.ends |= ends; w.rest = y ? 1 : std::min(w.rest * 2, 20); return y;      // fewer than before: another process has read some
+}
+void posix_wrote() { if (!g_edges) return; std::lock_guard g(g_mu); for (auto &w : g_all) if (auto e = w.lock()) SetEvent(e->wake); }
 extern "C" {
 int epoll_create1(int fl) { FileP f = file_new(File::EPOLL, INVALID_HANDLE_VALUE, O_RDWR); f->ep = std::make_shared<Epoll>(); { std::lock_guard l(g_mu); g_all.push_back(f->ep); } return file_put(f, fl & EPOLL_CLOEXEC); }
 int epoll_ctl(int e, int op, int fd, struct epoll_event *v) {
     const FileP q = file_of(e); if (!q) return -1; if (!q->ep) return bad(EINVAL); Epoll &p = *q->ep; std::lock_guard l(p.mu); auto i = p.w.find(fd); if (op == EPOLL_CTL_DEL) { if (i == p.w.end()) return bad(ENOENT); quiet(*i->second); p.w.erase(i); return 0; }
-    if (op == EPOLL_CTL_MOD) { if (i == p.w.end()) return bad(ENOENT); i->second->ev = v->events; i->second->data = v->data.u64; i->second->armed = true; SetEvent(p.wake); return 0; }
+    if (op == EPOLL_CTL_MOD) { if (i == p.w.end()) return bad(ENOENT); Watch &o = *i->second; if (v->events & EPOLLET && !edgy(*o.f)) return bad(EINVAL); o.ev = v->events; o.data = v->data.u64; o.armed = true; o.seen = -1; o.ends = 0; SetEvent(p.wake); return 0; }
     const FileP f = file_of(fd); if (!f) return -1; if (i != p.w.end()) { if (i->second->f == f) return bad(EEXIST); quiet(*i->second); p.w.erase(i); } if (f->kind == File::DISK || f->kind == File::DIR || f->kind == File::EMPTY || f->kind == File::RANDOM || f->kind == File::PLACE) return bad(EPERM);
-    auto w = std::make_unique<Watch>(); w->f = f; w->ev = v->events; w->data = v->data.u64; w->armed = true; p.w[fd] = std::move(w); SetEvent(p.wake); return 0;
+    if (v->events & EPOLLET) { if (!edgy(*f)) return bad(EINVAL); g_edges = true; } auto w = std::make_unique<Watch>(); w->f = f; w->ev = v->events; w->data = v->data.u64; w->armed = true; p.w[fd] = std::move(w); SetEvent(p.wake); return 0;
 }
 int epoll_wait(int e, struct epoll_event *v, int n, int ms) {
     const FileP q = file_of(e); if (!q) return -1; if (!q->ep) return bad(EINVAL); Epoll &p = *q->ep; const i64 end = ms < 0 ? INT64_MAX : posix_now() + ms * 1000000ll;
-    for (;;) { int k = 0, soon = 0; { std::lock_guard l(p.mu); for (auto &[fd, w] : p.w) { if (!w->armed || k == n) continue; const short r = posix_ready(*w->f, (short)(w->ev & 0x203f)); if (!r) { if (const int ms = listen_for(*w, p.wake)) soon = soon ? std::min(soon, ms) : ms; if (const short a = posix_ready(*w->f, (short)(w->ev & 0x203f)); !a) continue; else v[k] = {(u32)(u16)a, {.u64 = w->data}}; } else v[k] = {(u32)(u16)r, {.u64 = w->data}}; k++; if (w->ev & EPOLLONESHOT) w->armed = false; } }
+    for (;;) { int k = 0, soon = 0; { std::lock_guard l(p.mu); for (auto &[fd, w] : p.w) { if (!w->armed || k == n) continue; const short r = posix_ready(*w->f, (short)(w->ev & 0x203f)); if (r && w->ev & EPOLLET && !news(*w, r)) { soon = soon ? std::min(soon, w->rest) : w->rest; continue; } if (!r) { if (const int ms = listen_for(*w, p.wake)) soon = soon ? std::min(soon, ms) : ms; if (const short a = posix_ready(*w->f, (short)(w->ev & 0x203f)); !a || (w->ev & EPOLLET && !news(*w, a))) continue; else v[k] = {(u32)(u16)a, {.u64 = w->data}}; } else v[k] = {(u32)(u16)r, {.u64 = w->data}}; k++; if (w->ev & EPOLLONESHOT) w->armed = false; } }
         if (k) return k; const i64 t = posix_now(); if (t >= end) return 0; const i64 till = soon ? std::min(end, t + soon * 1000000ll) : end; if ((till == INT64_MAX ? WaitForSingleObjectEx(p.wake, INFINITE, TRUE) : posix_wait_till(p.wake, till)) == WAIT_IO_COMPLETION) return bad(EINTR); }
 }
 int poll(struct pollfd *p, nfds_t n, int ms) {

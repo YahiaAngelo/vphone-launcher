@@ -133,6 +133,7 @@ def create(name, source, version=None, kind=None, slim=None, everything=False):
     if not f and not a: die(f'there is no clean phone with iOS {version} (ios systems)' if version else 'there is no clean phone to start from: ios setup makes one, or use --from DEVICE')
     old = f"{HOME}/{f['id']}" if f else a[0]
     if slim is not None and not f and not everything: old = slim_base(old)
+    elif not f: finished(old)
     src = old + '/data'
     if f and f['on']: die(f"{f['name']} runs: stop it first, a copy of a disk in use would be damaged")
     k = re.sub('[^a-z0-9]+', '-', name.lower()).strip('-')[:20] or 'phone'; i = k; n = 2
@@ -142,24 +143,49 @@ def create(name, source, version=None, kind=None, slim=None, everything=False):
     try: clone(src, d + '/data'); open(d + '/device.json', 'w').write(json.dumps(x, indent=1))
     except OSError as e: erase(d); die(f'it could not be made: {e}')
     print(f'{name} is ready: ios -d {i} start')
+def migrated(d):
+    """Whether iOS has finished its work after the first start, and noted that: a phone that was stopped before does it again, for minutes, with the Apple logo, and so does each copy of it."""
+    try: return plistlib.load(open(d + '/data/var/mobile/Library/Preferences/com.apple.migration.plist', 'rb')).get('LastSystemVersion') == json.load(open(d + '/device.json'))['build']
+    except (OSError, ValueError, KeyError, plistlib.InvalidFileException): return False
+def first_start(d, system, least, most):
+    """Starts a phone that others will be copies of, until iOS has done what it had to, and stops it. What is set for it here is set back."""
+    global D, LOG, S; was = D, LOG, S, dict(os.environ); D = d; LOG = D + '/run.log'; S = system
+    try:
+        os.environ.update(IOSRUN_DEVICE=D, IOSRUN_SYSTEM=S, IOSRUN_NAME='new')
+        if runs(): stop(); time.sleep(1)                                          # of one that was cut off
+        try: begin(); ready(900); awake(); settle(least, most)
+        finally: stop(); time.sleep(2)
+        for x in os.listdir(D):
+            if x not in ('data', 'device.json'): os.unlink(f'{D}/{x}')
+    finally: D, LOG, S = was[:3]; os.environ.clear(); os.environ.update(was[3])
+def settle(least, most):
+    t = time.time()
+    while not migrated(D) and time.time() - t < 1200:
+        if not runs(): die('the phone has stopped')
+        time.sleep(2)
+    calm(least, most)
+def finished(clean):
+    """Versions before 0.2.0 could stop a clean phone too early: that is made good once."""
+    if migrated(clean): return
+    lock = clean + '.pid'
+    if os.path.exists(lock) and environ(int(open(lock).read() or 0)): die('the clean phone is being finished already: try again when it is ready')
+    open(lock, 'w').write(str(os.getpid()))
+    try: print('Finishing the clean phone of this iOS, once: that takes some minutes', flush=True); first_start(clean, os.path.dirname(clean), 10, 60)
+    finally: os.unlink(lock)
 def slim_base(clean):
     """The clean phone that new slim ones are copies of: without the apps in tools/slim.py, and started once since. It is made at the first slim phone of an iOS."""
-    global D, LOG, S; from slim import without_apps; b = os.path.dirname(clean) + '/slim'
-    if os.path.exists(b + '/device.json'): return b
+    global D; from slim import without_apps; b = os.path.dirname(clean) + '/slim'
+    if os.path.exists(b + '/device.json'): finished(b); return b
     t = b + '.part'; lock = t + '.pid'
     if os.path.exists(lock) and environ(int(open(lock).read() or 0)): die('the slim system is being made already: try again when it is ready')
-    open(lock, 'w').write(str(os.getpid())); was = D, LOG, S, dict(os.environ)
+    open(lock, 'w').write(str(os.getpid())); was = D
     try:
         if os.path.exists(t): D = t; stop(); time.sleep(1); wipe(t)             # of one that was cut off
         print('Making a slim system, once for this iOS: that takes some minutes', flush=True); os.makedirs(t); clone(clean + '/data', t + '/data'); without_apps(t, wipe)
         x = json.load(open(clean + '/device.json')); x['slim'] = []; open(t + '/device.json', 'w').write(json.dumps(x, indent=1))
-        D = t; LOG = D + '/run.log'; S = os.path.dirname(clean); os.environ.update(IOSRUN_DEVICE=D, IOSRUN_SYSTEM=S, IOSRUN_NAME='slim')
-        try: begin(); ready(900); awake(); calm(15, 60)
-        finally: stop(); time.sleep(2)
-        for x in os.listdir(D):
-            if x not in ('data', 'device.json'): os.unlink(f'{D}/{x}')
-        settled(t, b); return b
-    finally: D, LOG, S = was[:3]; os.environ.clear(); os.environ.update(was[3]); os.unlink(lock)
+        print('Starting it once, so that iOS lists its apps anew: the longest part, some minutes', flush=True)
+        first_start(t, os.path.dirname(clean), 15, 60); settled(t, b); return b
+    finally: D = was; os.unlink(lock)
 def settled(a, b):
     for i in range(50):                                                         # Windows refuses while somebody, the app or a virus scanner, reads a file in it
         try: return os.rename(a, b)
@@ -638,7 +664,7 @@ def made(what, tell):
         notes = None if os.path.exists(S + '/aot/list') and os.path.getsize(S + '/aot/list') else S + '/aot/notes'
         for n, least, most in ((1, 60, 420), (2, 30, 120)):
             if notes and n == 1: shutil.rmtree(notes, ignore_errors=True); os.makedirs(notes); os.environ['IOSRUN_TRAIN'] = notes      # which code of this iOS programs use
-            try: begin(); ready(900); awake(); calm(least, most); notes and n == 1 and time.sleep(32)
+            try: begin(); ready(900); awake(); settle(least, most); notes and n == 1 and time.sleep(32)
             finally: stop(); time.sleep(2); os.environ.pop('IOSRUN_TRAIN', None)
             if notes and n == 1: say('Translating what this system uses, once'); translate(notes); shutil.rmtree(notes, ignore_errors=True)
         for x in os.listdir(D):

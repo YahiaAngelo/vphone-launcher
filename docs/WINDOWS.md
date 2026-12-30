@@ -344,7 +344,11 @@ of promised memory for each. A lower `IOSRUN_BUDGET` hardly does: 1.5 and 0.8 in
 Some services must stay, as iOS asks for them again and again when they are missing, thousands of times a second: `sleepd`, `dmd`, `navd`, `intelligentroutingd`. To find others: the lines `failed lookup` in the device's `var/log/com.apple.xpc.launchd/launchd.log`, counted.
 
 A new slim device is a copy of `systems/ID/slim`, which `slim_base` in `ios` makes once from the clean phone. Apple's removable apps are on each device's own disk (`var/containers/Bundle/Application`). The helper in the phone refuses to uninstall them, so their folders are taken away while
-it is off, together with LaunchServices' register (`com.apple.LaunchServices-*.csstore`), which iOS makes anew at the next start: two minutes, once. With the old register the icons stay, empty.
+it is off, together with LaunchServices' register (`com.apple.LaunchServices-*.csstore`), which iOS makes anew at the next start: two to four minutes, once. With the old register the icons stay, empty.
+
+Those minutes are `lsd`, one thread that asks for some 25,000 files. On Windows such a question takes 40 to 90 µs, and about half of its time is Windows' own.
+
+After its first start iOS also runs its migration (`datamigrator`, the Apple logo with a bar) and notes the end in `com.apple.migration.plist` (`LastSystemVersion`). A clean phone that was stopped before that has no note, so each copy of it shows the logo again, for minutes. Setup and `slim_base` now wait for the note (`settle` in `ios`), and `ios create` finishes a clean phone without it once.
 
 Tested on Windows: an iPhone 16 and an iPad (A16), slim from the start and later, Settings, Safari with a page, Photos, Maps, Notes, Calendar, `tools/checks/Xcode`. Not tested: a computer with 16 GB.
 

@@ -144,8 +144,9 @@ def clone(a, b):                                                                
     p = subprocess.Popen([VIEW, 'copy', a, b, 'say'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', creationflags=HIDDEN); bad = []; tty = sys.stdout.isatty()
     for l in p.stdout:
         if not l.strip().endswith(' %'): bad.append(l)
+        elif COURSE: COURSE.at(int(l.split()[0]))
         else: print(f'\r  Copying its files: {l.strip()} ' if tty else '  Copying its files: ' + l.strip(), end='' if tty else '\n', flush=True)
-    if tty: print('\r' + ' ' * 40 + '\r', end='')
+    if tty and not COURSE: print('\r' + ' ' * 40 + '\r', end='')
     if p.wait(): raise OSError(''.join(bad).strip()[-300:] or 'it ended with %d' % p.returncode)
 def wipe(d): disk('erase', d)
 def erase(d):

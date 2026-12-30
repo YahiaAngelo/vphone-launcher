@@ -48,7 +48,7 @@ Measured on Windows with one iPhone 16 and five of Apple's apps opened, in both 
 
 Without `--keep`, widgets stay empty, and push notifications, Siri, Spotlight, iCloud, in-app purchases, universal links, HealthKit and what needs contacts or calendars may not work. Keep the category if your app uses it.
 A **new** slim device also comes without most of Apple's apps, about as Xcode's simulator, and takes some 860 MB less of the disk. Safari, Photos, Files, Contacts, Calendar, Reminders, Maps, Health, Wallet, Messages, Phone, Shortcuts, Passwords, Preview and Settings stay.
-The first one of an iOS version takes some minutes longer, as that system is prepared once and kept (some 3 GB). `ios slim off` brings the services back, not the apps: for those make a new device. A device that is made slim later keeps its apps.
+The first one of an iOS version takes some minutes longer, as that system is prepared once and kept (some 3 GB). A bar tells how far it is; the time left is an estimate. `ios slim off` brings the services back, not the apps: for those make a new device. A device that is made slim later keeps its apps.
 
 The categories are from [simslim](https://github.com/MobAI-App/simslim), which does this for Apple's simulators; `hardware` is our own.
 

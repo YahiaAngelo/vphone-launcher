@@ -34,7 +34,7 @@
                                appearance light|dark, text-size 1 to 12 (4 is normal), and on|off: bold-text, contrast, reduce-motion, reduce-transparency,
                                auto-lock (off on a new phone; on: after a minute, or give the seconds, 30 or more)
 APP is a bundle id or the app's name."""
-import glob, hashlib, http.client, json, os, plistlib, re, shlex, shutil, signal, socket, stat, struct, subprocess, sys, tempfile, threading, time, zipfile, zlib
+import glob, hashlib, http.client, json, math, os, plistlib, re, shlex, shutil, signal, socket, stat, struct, subprocess, sys, tempfile, threading, time, zipfile, zlib
 try: import fcntl
 except ImportError: pass                                                           # Windows
 R = os.path.dirname(os.path.realpath(__file__)); VIEW = R + '/build/view'; APP = R + '/build/vphone'; D = LOG = S = None
@@ -123,6 +123,37 @@ def offers():                                                                 # 
     here = [x for _, x in systems()]; have = {x.get('system') for x in here}; size = {m['machine']: m for m in json.load(open(R + '/firmware/models.json'))}
     l = json.load(open(R + '/firmware/versions.json'))['systems']; ids = {x['id'] for x in l}; l += [{**x, 'id': x['system']} for x in here if x.get('system') and x['system'] not in ids]      # made from a file with a version that is not in the list
     return [{k: x[k] for k in ('id', 'model', 'machine', 'ios', 'build')} | {'ready': x['id'] in have, 'tested': bool(x.get('tested')), 'inches': size.get(x['machine'], {}).get('inches', '')} for x in l]
+COURSE = None
+class Course(threading.Thread):
+    """Tells how far a creation is, all its steps in one number, which the app shows as a bar. steps: (what is said, the seconds it takes here). A copy knows how far it is; what iOS does by itself
+    does not, so that is told from the time it usually takes, and slows down when it takes longer."""
+    def __init__(s, steps): super().__init__(daemon=True); s.steps = steps; s.i = -1; s.since = time.time(); s.real = None; s.top = 0; s.line = ''; s.lock = threading.Lock(); s.over = threading.Event(); s.tty = sys.stdout.isatty()
+    def __enter__(s):
+        global COURSE; COURSE = s; s.start(); return s
+    def __exit__(s, *e):
+        global COURSE; COURSE = None; s.over.set(); s.join()
+        if s.tty: print('\r' + ' ' * 60 + '\r', end='', flush=True)
+    def go(s, what):
+        with s.lock: s.i = next(n for n, x in enumerate(s.steps) if n > s.i and x[0] == what); s.since = time.time(); s.real = None
+        s.say()
+    def say(s):
+        with s.lock: print(('\r' + ' ' * 60 + '\r' if s.tty else '') + s.steps[s.i][0], flush=True); s.line = ''
+    def at(s, percent): s.real = percent / 100
+    def far(s):                                                                 # percent, seconds left
+        if s.i < 0: return 0, sum(x[1] for x in s.steps)
+        usual = s.steps[s.i][1]; x = (time.time() - s.since) / usual; part = s.real if s.real is not None else .9 * x if x < 1 else 1 - .1 * math.exp(1 - x)
+        left = usual * (1 - part) + sum(x[1] for x in s.steps[s.i + 1:]); s.top = max(s.top, min(99, int(100 - 100 * left / sum(x[1] for x in s.steps)))); return s.top, left
+    def run(s):
+        while not s.over.wait(1):
+            with s.lock:
+                p, left = s.far(); l = f'  Creating it: {p} %, ' + (f'about {math.ceil(left / 60)} min left' if left > 60 else 'less than a minute left')
+                if l != s.line: s.line = l; print('\r' + l.ljust(59) if s.tty else l, end='' if s.tty else '\n', flush=True)
+FINISH, PICTURE, STRIP, LIST, COPY = 'Finishing iOS after its first start, once', 'Saving its wallpaper, once', 'Making a slim system, once for this iOS', 'Starting it, so that iOS lists its apps anew, once', 'Copying its files'
+def ahead(clean, slim):
+    """The steps of a new device, with the seconds each takes: measured on the PC this is made on, for Linux less often."""
+    long = {FINISH: 400, PICTURE: 160, STRIP: 35, LIST: 245, COPY: 25} if os.name == 'nt' else {FINISH: 150, PICTURE: 60, STRIP: 5, LIST: 100, COPY: 3}; make = slim and not slimmed(clean)
+    l = ([FINISH] if not migrated(clean) else []) + ([PICTURE] if (make or not migrated(clean)) and not pictured(clean) else []) + ([STRIP, LIST] if make else []) if make or not slim else []
+    return [(x, long[x]) for x in l + [COPY]]
 def create(name, source, version=None, kind=None, slim=None, everything=False):
     name = called(name); f = device(source) if source else None; a = [y[0] for y in systems() if not version or version in (y[1]['ios'], y[1]['build'], y[1].get('system'))]
     if kind:
@@ -132,17 +163,22 @@ def create(name, source, version=None, kind=None, slim=None, everything=False):
         if not f and not a: die(f'{os_of(kind)} for {kind} is not here yet: ios setup "{kind}"')
     if not f and not a: die(f'there is no clean phone with iOS {version} (ios systems)' if version else 'there is no clean phone to start from: ios setup makes one, or use --from DEVICE')
     old = f"{HOME}/{f['id']}" if f else a[0]
-    if slim is not None and not f and not everything: old = slim_base(old)
-    elif not f: finished(old)
-    src = old + '/data'
     if f and f['on']: die(f"{f['name']} runs: stop it first, a copy of a disk in use would be damaged")
+    less = slim is not None and not f and not everything
+    with Course(ahead(old, less) if not f else [(COPY, 25)]) as course:
+        if less: old = slim_base(old)
+        elif not f: finished(old)
+        course.go(COPY); i = placed(name, old, slim)
+    print(f'{name} is ready: ios -d {i} start')
+def placed(name, old, slim):
+    """A new device, as a copy of another's folder."""
     k = re.sub('[^a-z0-9]+', '-', name.lower()).strip('-')[:20] or 'phone'; i = k; n = 2
     while os.path.exists(f'{HOME}/{i}'): i = f'{k}-{n}'; n += 1
     d = f'{HOME}/{i}'; os.makedirs(d); x = json.load(open(old + '/device.json')); x['name'] = name
     if slim is not None: x['slim'] = slim
-    try: clone(src, d + '/data'); open(d + '/device.json', 'w').write(json.dumps(x, indent=1))
+    try: clone(old + '/data', d + '/data'); open(d + '/device.json', 'w').write(json.dumps(x, indent=1))
     except OSError as e: erase(d); die(f'it could not be made: {e}')
-    print(f'{name} is ready: ios -d {i} start')
+    return i
 def migrated(d):
     """Whether iOS has finished its work after the first start, and noted that: a phone that was stopped before does it again, for minutes, with the Apple logo, and so does each copy of it."""
     try: return plistlib.load(open(d + '/data/var/mobile/Library/Preferences/com.apple.migration.plist', 'rb')).get('LastSystemVersion') == json.load(open(d + '/device.json'))['build']
@@ -156,7 +192,7 @@ def first_start(d, system, least, most):
     try:
         os.environ.update(IOSRUN_DEVICE=D, IOSRUN_SYSTEM=S, IOSRUN_NAME='new')
         if runs(): stop(); time.sleep(1)                                          # of one that was cut off
-        try: begin(); ready(900); awake(); settle(least, most)
+        try: begin(); COURSE and COURSE.say(); ready(900); awake(); settle(least, most)      # said again: begin may have said that it translates
         finally: stop(); time.sleep(2)
         for x in os.listdir(D):
             if x not in ('data', 'device.json'): os.unlink(f'{D}/{x}')
@@ -176,24 +212,27 @@ def finished(clean, picture=False):
     if os.path.exists(lock) and environ(int(open(lock).read() or 0)): die('the clean phone is being finished already: try again when it is ready')
     open(lock, 'w').write(str(os.getpid()))
     try:
-        print('Finishing the clean phone of this iOS, once: that takes some minutes', flush=True)
-        for _ in range(2):
+        for n in range(2):
+            COURSE.go(PICTURE if n or migrated(clean) else FINISH)
             first_start(clean, os.path.dirname(clean), 10, 60)
-            if pictured(clean): break
+            if n or COURSE.steps[COURSE.i][0] == PICTURE or pictured(clean): break
     finally: os.unlink(lock)
+def slimmed(clean):
+    """Whether the slim system beside a clean phone is there and good. Else it is made again: iOS puts missing apps back while it finishes."""
+    from slim import apps; b = os.path.dirname(clean) + '/slim'; return os.path.exists(b + '/device.json') and migrated(b) and not apps(b)
 def slim_base(clean):
     """The clean phone that new slim ones are copies of: without the apps in tools/slim.py, and started once since. It is made at the first slim phone of an iOS."""
-    global D; from slim import apps, without_apps; b = os.path.dirname(clean) + '/slim'
-    if os.path.exists(b + '/device.json') and migrated(b) and not apps(b): return b      # else it is made again: iOS puts missing apps back while it finishes
+    global D; from slim import without_apps; b = os.path.dirname(clean) + '/slim'
+    if slimmed(clean): return b
     finished(clean, True)
     t = b + '.part'; lock = t + '.pid'
     if os.path.exists(lock) and environ(int(open(lock).read() or 0)): die('the slim system is being made already: try again when it is ready')
     open(lock, 'w').write(str(os.getpid())); was = D
     try:
         if os.path.exists(t): D = t; stop(); time.sleep(1); wipe(t)             # of one that was cut off
-        print('Making a slim system, once for this iOS: that takes some minutes', flush=True); os.makedirs(t); clone(clean + '/data', t + '/data'); without_apps(t, wipe)
+        COURSE.go(STRIP); os.makedirs(t); clone(clean + '/data', t + '/data'); without_apps(t, wipe)
         x = json.load(open(clean + '/device.json')); x['slim'] = []; open(t + '/device.json', 'w').write(json.dumps(x, indent=1))
-        print('Starting it once, so that iOS lists its apps anew: the longest part, some minutes', flush=True)
+        COURSE.go(LIST)
         first_start(t, os.path.dirname(clean), 15, 60)
         if os.path.exists(b): D = b; stop(); wipe(b)
         settled(t, b); return b

@@ -127,26 +127,26 @@ COURSE = None
 class Course(threading.Thread):
     """Tells how far a creation is, all its steps in one number, which the app shows as a bar. steps: (what is said, the seconds it takes here). A copy knows how far it is; what iOS does by itself
     does not, so that is told from the time it usually takes, and slows down when it takes longer."""
-    def __init__(s, steps): super().__init__(daemon=True); s.steps = steps; s.i = -1; s.since = time.time(); s.real = None; s.top = 0; s.line = ''; s.lock = threading.Lock(); s.over = threading.Event(); s.tty = sys.stdout.isatty()
+    def __init__(s, steps): super().__init__(daemon=True); s.steps = steps; s.i = -1; s.since = time.monotonic(); s.real = None; s.top = 0; s.line = ''; s.lock = threading.Lock(); s.over = threading.Event(); s.tty = sys.stdout.isatty()
     def __enter__(s):
         global COURSE; COURSE = s; s.start(); return s
     def __exit__(s, *e):
         global COURSE; COURSE = None; s.over.set(); s.join()
         if s.tty: print('\r' + ' ' * 60 + '\r', end='', flush=True)
     def go(s, what):
-        with s.lock: s.i = next(n for n, x in enumerate(s.steps) if n > s.i and x[0] == what); s.since = time.time(); s.real = None
+        with s.lock: s.i = next(n for n, x in enumerate(s.steps) if n > s.i and x[0] == what); s.since = time.monotonic(); s.real = None
         s.say()
     def say(s):
         with s.lock: print(('\r' + ' ' * 60 + '\r' if s.tty else '') + s.steps[s.i][0], flush=True); s.line = ''
     def at(s, percent): s.real = percent / 100
     def far(s):                                                                 # percent, seconds left
         if s.i < 0: return 0, sum(x[1] for x in s.steps)
-        usual = s.steps[s.i][1]; x = (time.time() - s.since) / usual; part = s.real if s.real is not None else .9 * x if x < 1 else 1 - .1 * math.exp(1 - x)
-        left = usual * (1 - part) + sum(x[1] for x in s.steps[s.i + 1:]); s.top = max(s.top, min(99, int(100 - 100 * left / sum(x[1] for x in s.steps)))); return s.top, left
+        usual = s.steps[s.i][1]; x = (time.monotonic() - s.since) / usual; part = s.real if s.real is not None else .9 * x if x < 1 else 1 - .1 * math.exp(1 - x)
+        left = usual * (1 - part) + sum(x[1] for x in s.steps[s.i + 1:]); s.top = max(s.top, min(99, int(100 - 100 * left / sum(x[1] for x in s.steps)))); return s.top, left if s.real is not None or x < 1.1 else None      # None: nobody knows
     def run(s):
         while not s.over.wait(1):
             with s.lock:
-                p, left = s.far(); l = f'  Creating it: {p} %, ' + (f'about {math.ceil(left / 60)} min left' if left > 60 else 'less than a minute left')
+                p, left = s.far(); l = f'  Creating it: {p} %, ' + ('it takes longer than usual' if left is None else f'about {math.ceil(left / 60)} min left' if left > 60 else 'less than a minute left')
                 if l != s.line: s.line = l; print('\r' + l.ljust(59) if s.tty else l, end='' if s.tty else '\n', flush=True)
 FINISH, PICTURE, STRIP, LIST, COPY = 'Finishing iOS after its first start, once', 'Saving its wallpaper, once', 'Making a slim system, once for this iOS', 'Starting it, so that iOS lists its apps anew, once', 'Copying its files'
 def ahead(clean, slim):
@@ -198,12 +198,12 @@ def first_start(d, system, least, most):
             if x not in ('data', 'device.json'): os.unlink(f'{D}/{x}')
     finally: D, LOG, S = was[:3]; os.environ.clear(); os.environ.update(was[3])
 def settle(least, most):
-    t = time.time()
-    while not migrated(D) and time.time() - t < 1200:
+    t = time.monotonic()
+    while not migrated(D) and time.monotonic() - t < 1200:
         if not runs(): die('the phone has stopped')
         time.sleep(2)
-    t = time.time()
-    while json.load(open(D + '/device.json')).get('slim') is None and not pictured(D) and time.time() - t < 120 and runs(): time.sleep(2)
+    t = time.monotonic()
+    while json.load(open(D + '/device.json')).get('slim') is None and not pictured(D) and time.monotonic() - t < 120 and runs(): time.sleep(2)
     calm(least, most)
 def finished(clean, picture=False):
     """Versions before 0.2.0 could stop a clean phone too early: that is made good once. picture: that of its wallpaper too, which often comes only at the start after."""
@@ -328,8 +328,8 @@ def fold(to=None):
     was = round((ask('display.orientation', quiet=True) or {}).get('fold_angle') or 0) if to else 0
     if to and was != {'open': 180, 'half': 100, 'closed': 0}[to]:
         for go in (to, 'half' if to != 'half' else 'open', to):               # now and then iOS turns the display without a new picture: then once more, by way of another angle
-            n = drawn(); ask('display.posture', 40, position={'half': 'book'}.get(go, go)); t = time.time()
-            while drawn() == n and time.time() - t < 1.5: time.sleep(.1)
+            n = drawn(); ask('display.posture', 40, position={'half': 'book'}.get(go, go)); t = time.monotonic()
+            while drawn() == n and time.monotonic() - t < 1.5: time.sleep(.1)
             if go == to and drawn() != n: break
     a = round((ask('display.orientation', quiet=True) or {}).get('fold_angle') or 0); open(D + '/fold.new', 'w').write(str(a)); os.replace(D + '/fold.new', D + '/fold'); return a
 # ---- settings to try an app with: iOS's own, written where its Settings app does, with the word that they have changed ---------------
@@ -377,13 +377,13 @@ def ready(wait=60):
     try:                                                                        # up for a while: that it answers at all is enough. The question below is most of a second of the phone's work
         if time.time() - os.path.getmtime(D + '/boot') > 120: c = Phone(3); c.request('GET', '/'); c.getresponse().read(); return
     except (OSError, http.client.HTTPException): pass
-    t, end = 5, time.time() + wait * 7                                          # iOS goes on with a question that nobody waits for any more, and many of them stop it: so each one gets more time than the last
-    while time.time() < end:
-        was = time.time()
+    t, end = 5, time.monotonic() + wait * 7                                          # iOS goes on with a question that nobody waits for any more, and many of them stop it: so each one gets more time than the last
+    while time.monotonic() < end:
+        was = time.monotonic()
         try: return ask('apps.foreground', t)
         except ConnectionError:
             if not runs(): die('the phone has stopped')
-            if time.time() - was >= t: t = min(t * 2, 60)
+            if time.monotonic() - was >= t: t = min(t * 2, 60)
             time.sleep(.5)
     die('the phone runs but does not answer')
 def apps(): return ask('apps.list')['apps']                                    # 0.6 s of the phone's work: what is on its disk and in /proc is read here instead
@@ -669,9 +669,9 @@ def begin():
         speaker(); clock(); shaders(); current(); renew(); upright_again(); no_dictation(); no_radio()
         import slim as services; services.write(D, json.load(open(D + '/device.json')).get('slim'))
         if os.path.exists(D + '/fold'): os.unlink(D + '/fold')
-        engine(); t = time.time()
+        engine(); t = time.monotonic()
         while not runs():
-            if time.time() - t > 60: die('it did not start: ' + open(D + '/start.log').read()[-300:])
+            if time.monotonic() - t > 60: die('it did not start: ' + open(D + '/start.log').read()[-300:])
             time.sleep(.2)
 def refold():
     """A phone that was unfolded when it stopped starts with a black screen, until it is folded and unfolded again."""
@@ -700,10 +700,10 @@ def stop():
         except ProcessLookupError: pass
 def calm(least, most):
     """Waits until the phone has done what it had to: it uses less than a third of a processor for ten seconds."""
-    group = '/sys/fs/cgroup' + open(f'/proc/{boot(D)[0]}/cgroup').read().strip().split('::')[1] + '/cpu.stat'; used = lambda: int(open(group).read().split()[1]) / 1e6; t = time.time(); quiet = 0; u = used()
-    while time.time() - t < most:
+    group = '/sys/fs/cgroup' + open(f'/proc/{boot(D)[0]}/cgroup').read().strip().split('::')[1] + '/cpu.stat'; used = lambda: int(open(group).read().split()[1]) / 1e6; t = time.monotonic(); quiet = 0; u = used()
+    while time.monotonic() - t < most:
         time.sleep(2); v = used(); quiet = quiet + 1 if v - u < .7 else 0; u = v
-        if time.time() - t > least and quiet >= 5: return
+        if time.monotonic() - t > least and quiet >= 5: return
 def translate(notes): subprocess.run([R + '/aot.sh', notes], stdout=subprocess.DEVNULL)
 def setup(what):
     """An iOS version, and the clean phone that new ones are copies of: one that was started twice, so that a new phone starts in seconds."""
@@ -829,10 +829,10 @@ def package(p, release=False, keep=False):
     return p, next((q for q in s if os.path.exists(q)), None), i['CFBundleIdentifier'], x, None
 def install(ipa, bid):
     to = '/var/root/Library/Caches/ios-run.ipa'; print(f'Installing {bid}, {os.path.getsize(ipa) / 1e6:.1f} MB', flush=True)
-    t = time.time(); c = Phone(300); thin = slim(ipa); ipa = thin or ipa; f = open(ipa, 'rb'); c.request('PUT', '/v1/files/content?path=' + to, f, {'Content-Type': 'application/octet-stream', 'Content-Length': str(os.path.getsize(ipa))}); r = c.getresponse(); b = r.read(); f.close(); thin and os.unlink(thin)
+    t = time.monotonic(); c = Phone(300); thin = slim(ipa); ipa = thin or ipa; f = open(ipa, 'rb'); c.request('PUT', '/v1/files/content?path=' + to, f, {'Content-Type': 'application/octet-stream', 'Content-Length': str(os.path.getsize(ipa))}); r = c.getresponse(); b = r.read(); f.close(); thin and os.unlink(thin)
     if r.status >= 300: die('it could not be copied: ' + b.decode(errors='replace')[:300])
     close(bid)
-    ask('apps.install', 300, path=to); print(f'installed {bid} in {time.time() - t:.1f} s')
+    ask('apps.install', 300, path=to); print(f'installed {bid} in {time.monotonic() - t:.1f} s')
 def run(what, everything, release):
     ready(); ipa, dsym, bid, name, tmp = package(what, release)
     try:

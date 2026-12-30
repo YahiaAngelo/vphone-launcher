@@ -163,10 +163,10 @@ def calm(least, most):                                                          
             h = K.OpenProcess(0x1000, False, p)
             if h: r[p] = sum(t[2:]) / 1e7 if K.GetProcessTimes(W.HANDLE(h), C.byref(t), C.byref(t, 8), C.byref(t, 16), C.byref(t, 24)) else 0; K.CloseHandle(h)
         return r
-    t = time.time(); quiet = 0; u = used()
-    while time.time() - t < most:
+    t = time.monotonic(); quiet = 0; u = used()
+    while time.monotonic() - t < most:
         time.sleep(2); v = used(); quiet = quiet + 1 if sum(x - u.get(p, 0) for p, x in v.items()) < .7 else 0; u = v
-        if time.time() - t > least and quiet >= 5: return
+        if time.monotonic() - t > least and quiet >= 5: return
 # ---- a project folder: there is no xtool for Windows, so Swift for Windows builds it (tools/windows/project.py)
 sys.path.insert(0, R + '/tools/windows'); import project
 try: SWIFT = os.path.dirname(project.swift()[0]).replace('\\', '/'); os.environ['PATH'] += os.pathsep + SWIFT      # dsymutil

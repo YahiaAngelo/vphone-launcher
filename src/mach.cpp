@@ -166,7 +166,7 @@ static u32 kernel_rpc(Thread &t, u64 buf, Hdr h, Port *dest) {
         u32 fl = in[2], cap = in[3], v[100]{};
         if (fl == 15) { u32 a[8] = {~0u, T->uid, T->gid, T->uid, T->gid, (u32)T->pid, 100000, T->ver}; return info(cap, a, 8); }
         if (fl == 20 || fl == 18 || fl == 5) { *(u64 *)v = 4ull << 30; *(u64 *)(v + 2) = 64 << 20; *(u64 *)(v + 4) = 64 << 20; v[10] = 1; return info(cap, v, fl == 20 ? 12 : 10); }
-        if (fl == 17) {  v[4] = 1; return info(cap, v, 5); }
+        if (fl == 17) { *(u64 *)v = dyld_infos((u64 *)(v + 2)); v[4] = 1; return info(cap, v, 5); }                            // where the list of libraries is: Sentry reads it, whatever we answer
         if (fl == 22) { *(u64 *)v = 4ull << 30; v[2] = 100; v[3] = kPage; *(u64 *)(v + 4) = 64 << 20; *(u64 *)(v + 36) = 32 << 20; return info(cap, v, 87); }
         if (fl == 3) return info(cap, v, 4); if (fl == 28) { v[0] = 1; return info(cap, v, 1); } if (fl == 2) return info(cap, v, 8);
         if (g_trace) logf("  task_info %d: not handled", fl); return ret(5); }

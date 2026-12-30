@@ -6,6 +6,7 @@
 // One in a system call counts as stopped: it cannot leave the call while it is to stay.
 #include "guest.h"
 #include "ipc.h"
+#include <atomic>
 #include <algorithm>
 #include <climits>
 #include <cerrno>
@@ -88,9 +89,9 @@ static bool mem_write(u64 a, const std::string &d) {
     changed(a, d.size()); return true; }
 
 // ---- the libraries ---------------------------------------------------------------------------------------------------------------
-static u64 dyld_infos() {                                                    // struct dyld_all_image_infos of the shared cache's dyld
-    static u64 at = 0; if (at) return at; const u64 h = 0x180000000; const u32 io = *(u32 *)(h + 0x1c0), n = *(u32 *)(h + 0x1c4);
-    for (u32 i = 0; i < n; i++) { const u64 e = h + io + 32 * i; if (strcmp((char *)(h + *(u32 *)(e + 24)), "/usr/lib/dyld")) continue; const u64 m = *(u64 *)e; const u8 *q = (u8 *)m + 32; for (u32 k = 0; k < *(u32 *)(m + 16); k++, q += *(u32 *)(q + 4)) if (*(u32 *)q == 0x19) for (u32 s = 0; s < *(u32 *)(q + 64); s++) if (!strncmp((char *)q + 72 + 80 * s, "__all_image_info", 16)) return at = *(u64 *)(q + 72 + 80 * s + 32); } return 0; }
+u64 dyld_infos(u64 *size) {                                                 // struct dyld_all_image_infos of the shared cache's dyld
+    static std::atomic<u64> at{0}, z{0}; if (at) { if (size) *size = z; return at; } const u64 h = 0x180000000; const u32 io = *(u32 *)(h + 0x1c0), n = *(u32 *)(h + 0x1c4);
+    for (u32 i = 0; i < n; i++) { const u64 e = h + io + 32 * i; if (strcmp((char *)(h + *(u32 *)(e + 24)), "/usr/lib/dyld")) continue; const u64 m = *(u64 *)e; const u8 *q = (u8 *)m + 32; for (u32 k = 0; k < *(u32 *)(m + 16); k++, q += *(u32 *)(q + 4)) if (*(u32 *)q == 0x19) for (u32 s = 0; s < *(u32 *)(q + 64); s++) if (!strncmp((char *)q + 72 + 80 * s, "__all_image_info", 16)) { z = *(u64 *)(q + 72 + 80 * s + 40); if (size) *size = z; return at = *(u64 *)(q + 72 + 80 * s + 32); } } return 0; }
 static std::string json(const std::string &s) { std::string o; for (char c : s) { if (c == '"' || c == '\\') o += '\\'; o += c; } return o; }
 static std::string image(u64 m, const std::string &path) {
     const std::string h = mem_read(m, 32); if (h.size() < 32 || *(u32 *)&h[0] != 0xfeedfacf) return ""; const u32 *w = (u32 *)h.data(); const std::string c = mem_read(m + 32, w[5]); if (c.size() < w[5]) return ""; char b[400]; std::string segs, id; u64 text = 0;
@@ -130,7 +131,7 @@ static std::string answer(std::string p) {
     if (is("qSupported")) return "PacketSize=40000;QStartNoAckMode+;QThreadSuffixSupported+;QListThreadsInStopReply+;vContSupported+;qEcho+"; if (is("QThreadSuffixSupported") || is("QListThreadsInStopReply") || is("QEnableErrorStrings")) return "OK"; if (is("qEcho:")) return p;
     if (is("qHostInfo")) return "cputype:16777228;cpusubtype:2;ostype:ios;vendor:apple;os_version:" + ios_version().first + ";endian:little;ptrsize:8;addressing_bits:47;vm-page-size:16384;watchpoint_exceptions_received:before;default_packet_timeout:30;";
     if (is("qProcessInfo")) { snprintf(b, sizeof b, "pid:%x;parent-pid:%x;real-uid:%x;real-gid:%x;effective-uid:%x;effective-gid:%x;cputype:100000c;cpusubtype:2;ptrsize:8;ostype:ios;vendor:apple;endian:little;", g_space->pid, g_space->ppid, g_space->uid, g_space->gid, g_space->uid, g_space->gid); return b; }
-    if (is("qRegisterInfo")) return reg_info(strtoul(p.c_str() + 13, nullptr, 16)); if (is("vCont?")) return "vCont;c;C;s;S"; if (p == "?") return stop_reply(); if (is("qShlibInfoAddr")) return num(dyld_infos()); if (is("qAttached")) return "1";
+    if (is("qRegisterInfo")) return reg_info(strtoul(p.c_str() + 13, nullptr, 16)); if (is("vCont?")) return "vCont;c;C;s;S"; if (p == "?") return stop_reply(); if (is("qShlibInfoAddr")) return num(dyld_infos(nullptr)); if (is("qAttached")) return "1";
     if (p == "jGetLoadedDynamicLibrariesInfos:" || p == "jGetSharedCacheInfo:") return "OK";                                          // "do you know this?"
     if (is("jGetLoadedDynamicLibrariesInfos")) return libraries(p); if (is("jGetSharedCacheInfo")) { const u8 *u = (u8 *)0x180000058; snprintf(b, sizeof b, "{\"shared_cache_uuid\":\"%02X%02X%02X%02X-%02X%02X-%02X%02X-%02X%02X-%02X%02X%02X%02X%02X%02X\",\"shared_cache_base_address\":%lu,\"no_shared_cache\":false,\"shared_cache_private_cache\":false}", u[0], u[1], u[2], u[3], u[4], u[5], u[6], u[7], u[8], u[9], u[10], u[11], u[12], u[13], u[14], u[15], 0x180000000ul); return b; }
     if (is("qMemoryRegionInfo:")) { const Region r = region(untag(strtoull(p.c_str() + 18, nullptr, 16))); snprintf(b, sizeof b, "start:%lx;size:%lx;", r.lo, r.hi - r.lo); std::string o = b; if (r.prot) o += std::string("permissions:") + (r.prot & 1 ? "r" : "") + (r.prot & 2 ? "w" : "") + (r.prot & 4 ? "x" : "") + ";"; if (!r.name.empty()) o += "name:" + hex(r.name) + ";"; return o; }

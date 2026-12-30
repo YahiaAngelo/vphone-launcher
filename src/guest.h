@@ -89,6 +89,7 @@ u64 vm_alloc(u64 size, u64 align = kPage, int prot = 3);
 void commpage_init();
 std::string file_text(const std::string &path);                          // a whole file, "" if there is none
 std::string host_path(const char *guest, bool last = true);       // an iPhone path -> the Linux file
+u64 dyld_infos(u64 *size);                                                      // debug.cpp: the list of a program's libraries, which dyld keeps
 std::string guest_path(const std::string &host);
 int map_shared_cache(u32 nfiles, u64 files, u32 nmaps, u64 maps);
 

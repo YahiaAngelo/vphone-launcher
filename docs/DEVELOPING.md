@@ -66,6 +66,8 @@ In PowerShell: `$env:IOSRUN_FPS = 1; ios start`. They stay for that terminal.
 | `dev/where.sh NAME` | On Linux: the live stacks of a program, the first thing to look at when something hangs |
 | `build/view` (`build/win/view.exe`) | Pictures, touches, keys, log messages, and on Windows the device's programs (`ps`). `IOSRUN_DEVICE` names the device's folder. The start of `tools/view/view.cpp` lists it all |
 
+With two graphics cards the faster kind is taken. For another one on Linux, name its Vulkan driver at the start: `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/intel_icd.json ios start` (the name differs between distributions).
+
 ## Test
 
 | | |

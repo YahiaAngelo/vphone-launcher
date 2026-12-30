@@ -181,6 +181,7 @@ On December 31, 2026, after pull request 8 (apps by others, the progress bar), s
 | Saber, osu! | On the iPhone 16. Saber: a new note, drawn on. osu!: its welcome 19 s after a first start, the first pages of its setup |
 | Safari | Pages on all three; on the iPhone 16 an MP4 with sound, 7 s recorded from PipeWire without a gap |
 | Progress bar | The first slim iPad in the app, "Hide" and back: 1 min 59 s. The first slim Duo with `ios create` |
+| Intel graphics | UHD 770 of the i7-14700K, Mesa 26.3.1. iPhone 16: home screen, Safari with a video, `OPENGL OK`, VLC, Saber, osu!'s setup; Settings scrolls with 81 and 86 frames a second. iPad: Safari, VLC. Duo: Safari unfolded, VLC opens (no video played). `metalprobe` took a half that Intel rounds up for wrong, and now allows it |
 | Not tried | The bar while a system is set up from Apple's download, a song in osu!, Saber and osu! on the Duo and the iPad, Linux without PipeWire |
 
 Wrong and changed:

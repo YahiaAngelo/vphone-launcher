@@ -102,7 +102,7 @@ Apps by others, as `.ipa` files, that were tried on Linux and Windows: VLC (play
 
 The app offers 63 iPhones and iPads, from the iPhone 11 on, with iOS and iPadOS 26.0 to 27.3. The others are marked "Untested" and may not start.
 
-All of it on one PC: Intel i7-14700K, 64 GB, NVIDIA RTX 4080 SUPER, with Omarchy (Arch) and Windows 11. AMD and Intel graphics and smaller PCs were not tried. On Ubuntu 24.04, Debian 13 and Fedora 40 the
+All of it on one PC: Intel i7-14700K, 64 GB, NVIDIA RTX 4080 SUPER, with Omarchy (Arch) and Windows 11. On Linux its processor's own Intel graphics (UHD 770) was tried too: Settings scrolls with 81 to 86 frames a second, on the NVIDIA card with 117 to 119. AMD graphics, Intel graphics on Windows and smaller PCs were not tried. On Ubuntu 24.04, Debian 13 and Fedora 40 the
 package was installed and the app opened, in containers, without starting a device. On Omarchy the installed package also made a device and ran apps on it. Tell us how it goes on yours.
 
 ## vPhone Launcher or vphone-linux?

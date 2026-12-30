@@ -15,7 +15,7 @@ static std::string env_or(const char *n, const char *d) { const char *v = getenv
 // One iOS version's own folder: sys (the system disk as a phone sees it), dsc (the library cache), launchd.plist, trust.bin, devices.txt (firmware/system.py makes it).
 std::string file_text(const std::string &path) { std::string o; char b[65536]; const int f = open(path.c_str(), O_RDONLY | O_CLOEXEC); if (f < 0) return o; for (ssize_t n; (n = read(f, b, sizeof b)) > 0;) o.append(b, n); close(f); return o; }
 const std::string &system_dir() { static std::string r = env_or("IOSRUN_SYSTEM", "/ios-native/root"); return r; }
-static const std::string &root() { static std::string r = getenv("IOSRUN_ROOT") ? getenv("IOSRUN_ROOT") : system_dir() + "/sys"; return r; }
+static const std::string &root() { static const std::string r = [] { std::string d = getenv("IOSRUN_ROOT") ? getenv("IOSRUN_ROOT") : system_dir() + "/sys"; os_still(d.c_str()); return d; }(); return r; }
 static const std::string &dsc_dir() { static std::string r = getenv("IOSRUN_DSC") ? getenv("IOSRUN_DSC") : system_dir() + "/dsc"; return r; }
 // One phone's own folder: data (its disk), run.log, vsock.N, debug.sock, boot (the running boot's shared region), device.json. The `ios` command names it.
 const std::string &device_dir() { static std::string r = env_or("IOSRUN_DEVICE", "/ios-native/devices/duo"); return r; }
@@ -56,6 +56,10 @@ std::string host_path(const char *g, bool last) {
     if (starts(rest, data_dir().c_str()) || starts(rest, root().c_str())) return rest;
     static std::mutex mu; static std::unordered_map<std::string, std::string> links;                              // of the system disk, which does not change
     std::string out; int hops = 0;
+    if ((starts(rest, "/private/var/") || !(starts(rest, "/private") || starts(rest, "/dev"))) && rest.find("/..") == std::string::npos && rest.find("com.apple.dyld") == std::string::npos) {      // one question for the whole path, where that is enough
+        std::string q; for (size_t b = 0; (b = rest.find_first_not_of('/', b)) != std::string::npos;) { const size_t e = std::min(rest.find('/', b), rest.size()); if (rest.compare(b, e - b, ".")) q += "/" + rest.substr(b, e - b); b = e; }
+        const std::string h = place(q); if (os_no_links(h.c_str(), last)) return h;
+    }
     while (!rest.empty()) {
         size_t b = rest.find_first_not_of('/'); if (b == std::string::npos) break; size_t e = rest.find('/', b); std::string c = rest.substr(b, e == std::string::npos ? e : e - b); rest = e == std::string::npos ? "" : rest.substr(e);
         if (c == ".") continue; if (c == "..") { size_t s = out.rfind('/'); out = s == std::string::npos ? "" : out.substr(0, s); continue; }

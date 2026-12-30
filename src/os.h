@@ -45,4 +45,6 @@ uint64_t os_used(int pid);                         // memory that a program has 
 // ---- the computer's speakers: stereo, 32-bit float, at one rate. Writing waits until there is room, so the caller keeps the device's time. False: there is no device, or not any more
 bool os_sound_open(int rate); bool os_sound_write(const float *b, uint32_t frames); void os_sound_close();
 void os_urgent(int tid, bool on);                  // a thread that must be on time (sound, a display's): before the others when both could run. Linux gives that to no plain user, so nothing happens there
+void os_still(const char *folder);                // nothing in this folder changes while this program runs, so what is in it may be remembered
+bool os_no_links(const char *path, bool last);     // whether the system can tell at once that no link is on the way to a file (last: nor is it one itself). False: look at each folder
 bool os_fast_cores();                             // this program stays on the fast cores of a processor that has two kinds. False: not done here

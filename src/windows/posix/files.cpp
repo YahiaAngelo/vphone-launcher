@@ -57,14 +57,32 @@ static bool link_text(const W &w, S &to) {
     if (to.size() > 1 && to[1] == ':') to = S("/") + (char)tolower(to[0]) + to.substr(2); return true;
 }
 static bool is_link(DWORD a, const W &w) { if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_REPARSE_POINT)) return false; S t; const int e = errno; const bool r = link_text(w, t); errno = e; return r; }
+// The system disk, which does not change while a phone runs. iOS looks there for a hundred thousand files that do not exist when it lists its apps, and each costs several questions to Windows. A program that
+// asks a lot gets the names of each folder once, and its answers from there.
+static S g_still; static std::atomic<int> g_asked; enum { UNSURE, THERE, NONE };
+static int still_in(const S &p, DWORD &a) {
+    static std::unordered_map<S, std::unordered_map<S, DWORD>> lists; const size_t k = p.rfind('/'); const S d = p.substr(0, k); auto i = lists.find(d);
+    if (i == lists.end()) {
+        if (d.size() > g_still.size()) { DWORD b = 0; const int r = still_in(d, b); if (r != THERE) return r; if (!(b & FILE_ATTRIBUTE_DIRECTORY) || b & FILE_ATTRIBUTE_REPARSE_POINT) return UNSURE; }
+        const HANDLE h = open_win(win_path(d), FILE_LIST_DIRECTORY | SYNCHRONIZE, OPEN_EXISTING, false); if (h == INVALID_HANDLE_VALUE) return UNSURE; std::unordered_map<S, DWORD> l; std::vector<u64> b(8192); bool first = true;
+        for (; GetFileInformationByHandleEx(h, first ? FileFullDirectoryRestartInfo : FileFullDirectoryInfo, b.data(), (DWORD)(b.size() * 8)); first = false) for (auto *x = (FILE_FULL_DIR_INFO *)b.data();; x = (FILE_FULL_DIR_INFO *)((u8 *)x + x->NextEntryOffset)) { l[name_out(W(x->FileName, x->FileNameLength / 2))] = x->FileAttributes; if (!x->NextEntryOffset) break; }
+        const bool all = GetLastError() == ERROR_NO_MORE_FILES; CloseHandle(h); if (!all) return UNSURE; i = lists.emplace(d, std::move(l)).first;
+    }
+    const auto x = i->second.find(p.substr(k + 1)); if (x == i->second.end()) return NONE; a = x->second; return THERE;
+}
+static bool is_still(const S &p) { return !g_still.empty() && p.size() > g_still.size() && p[g_still.size()] == '/' && !p.compare(0, g_still.size(), g_still); }
+static int still(const S &p, DWORD &a) { if (!is_still(p) || (g_asked < 2000 && g_asked++ < 2000)) return UNSURE; static std::mutex mu; std::lock_guard l(mu); return still_in(p, a); }
+static DWORD look(const S &p) { DWORD a = 0; switch (still(p, a)) { case THERE: return a; case NONE: SetLastError(ERROR_FILE_NOT_FOUND); return INVALID_FILE_ATTRIBUTES; } return GetFileAttributesW(win_path(p).c_str()); }
+void os_still(const char *folder) { g_still = full_path(AT_FDCWD, folder); }
 // Follows the links in a path, which Windows does only for its own kind. last: also the last part's
-static S resolve(S p, bool last) {
+static S resolve(S p, bool last, DWORD *what = nullptr) {                                  // what: the file's attributes, if they are known by the way
     for (int hops = 0; hops < 40; hops++) { bool again = false;
-        if (drive(p)) { const DWORD a = GetFileAttributesW(win_path(p).c_str()); if (a == INVALID_FILE_ATTRIBUTES ? GetLastError() == ERROR_FILE_NOT_FOUND : !last || !(a & FILE_ATTRIBUTE_REPARSE_POINT)) return p; }      // Windows got there (or to its folder), so no link of WSL's kind is on the way: nearly always
+        if (drive(p)) { const DWORD a = look(p); if (a == INVALID_FILE_ATTRIBUTES ? GetLastError() == ERROR_FILE_NOT_FOUND : !last || !(a & FILE_ATTRIBUTE_REPARSE_POINT)) { if (what && a != INVALID_FILE_ATTRIBUTES) *what = a; return p; } }      // Windows got there (or to its folder), so no link of WSL's kind is on the way: nearly always
         for (size_t i = 3; i <= p.size() && drive(p);) { size_t e = p.find('/', i); const bool end = e == S::npos; if (end) e = p.size(); if (end && !last) break; const S at = p.substr(0, e); const W w = win_path(at); const DWORD a = GetFileAttributesW(w.c_str()); if (a == INVALID_FILE_ATTRIBUTES) return p; S t;
             if (a & FILE_ATTRIBUTE_REPARSE_POINT && link_text(w, t)) { const S rest = p.substr(e); p = clean((t[0] == '/' ? t : at.substr(0, at.rfind('/')) + "/" + t) + rest); again = true; break; } if (end) break; i = e + 1; } if (!again) return p; }
     errno = ELOOP; return "";
 }
+bool os_no_links(const char *path, bool last) { const S p = full_path(AT_FDCWD, path); if (!drive(p)) return false; DWORD a = 0; if (is_still(p)) { const int r = still(p, a); return r == NONE || (r == THERE && (!last || !(a & FILE_ATTRIBUTE_REPARSE_POINT))); } a = GetFileAttributesW(win_path(p).c_str()); return a == INVALID_FILE_ATTRIBUTES ? GetLastError() == ERROR_FILE_NOT_FOUND : !last || !(a & FILE_ATTRIBUTE_REPARSE_POINT); }      // as in resolve
 static S g_proc = "/proc/self/fd/";
 static bool special(const S &p, S &fdp) { if (p == "/proc/self/exe") { wchar_t b[4096]; fdp = narrow(b, GetModuleFileNameW(nullptr, b, 4096)); std::replace(fdp.begin(), fdp.end(), '\\', '/'); fdp = full_path(AT_FDCWD, fdp.c_str()); return true; } if (p.compare(0, g_proc.size(), g_proc)) return false; if (const FileP f = file_of(atoi(p.c_str() + g_proc.size()))) fdp = f->path; return true; }
 
@@ -87,9 +105,9 @@ static int stat_handle(HANDLE h, const S &p, bool link, struct stat *s) {
     S t; if (link && i.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT && link_text(win_path(p), t)) { s->st_mode = S_IFLNK | 0777; s->st_size = t.size(); } else { errno = e; if (i.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { s->st_mode = S_IFDIR | mode; s->st_nlink = 2; s->st_size = 4096; } else s->st_mode = (has_sock && get_stream(p, "ios.socket", nullptr, 0) > 0 ? S_IFSOCK : S_IFREG) | mode; errno = e; } return 0;
 }
 static int stat_device(struct stat *s, u32 mode = S_IFCHR | 0666, u64 dev = 0x103) { memset(s, 0, sizeof *s); s->st_mode = mode; s->st_nlink = 1; s->st_rdev = dev; s->st_ino = dev; s->st_blksize = 4096; return 0; }
-static int bad_path(const S &p) { const int e = win_errno(); if (e == ENOENT) for (size_t k = p.rfind('/'); k > 2 && k != S::npos; k = p.rfind('/', k - 1)) { const DWORD a = GetFileAttributesW(win_path(p.substr(0, k)).c_str()); if (a != INVALID_FILE_ATTRIBUTES) return bad(a & FILE_ATTRIBUTE_DIRECTORY ? ENOENT : ENOTDIR); } return bad(e); }   // Windows says only that nothing is there
+static int bad_path(const S &p) { const int e = win_errno(); DWORD x; if (e == ENOENT && still(p, x) == NONE) return bad(e); if (e == ENOENT) for (size_t k = p.rfind('/'); k > 2 && k != S::npos; k = p.rfind('/', k - 1)) { const DWORD a = GetFileAttributesW(win_path(p.substr(0, k)).c_str()); if (a != INVALID_FILE_ATTRIBUTES) return bad(a & FILE_ATTRIBUTE_DIRECTORY ? ENOENT : ENOTDIR); } return bad(e); }   // Windows says only that nothing is there
 static File::Kind device(const S &p) { return p == "/dev/null" || p == "/dev/zero" ? File::EMPTY : p == "/dev/random" || p == "/dev/urandom" ? File::RANDOM : p == "/dev/tty" || p == "/dev/console" ? File::CONSOLE : File::DISK; }
-static int stat_path(S p, struct stat *s, bool follow) { if (p.empty()) return -1; S f; if (special(p, f)) { if (f.empty()) return bad(ENOENT); p = f; } if (device(p) != File::DISK) return stat_device(s); if (p == "/" || p == "/dev") { stat_device(s, S_IFDIR | 0755, 1); return 0; } p = resolve(p, follow); if (p.empty()) return -1;
+static int stat_path(S p, struct stat *s, bool follow) { if (p.empty()) return -1; S f; if (special(p, f)) { if (f.empty()) return bad(ENOENT); p = f; } if (device(p) != File::DISK) return stat_device(s); if (p == "/" || p == "/dev") { stat_device(s, S_IFDIR | 0755, 1); return 0; } p = resolve(p, follow); if (p.empty()) return -1; if (DWORD x; still(p, x) == NONE) return bad(ENOENT);
     const HANDLE h = open_win(win_path(p), FILE_READ_ATTRIBUTES, OPEN_EXISTING, false); if (h == INVALID_HANDLE_VALUE) return bad_path(p); const int r = stat_handle(h, p, !follow, s), e = errno; CloseHandle(h); errno = e; return r; }
 // Windows' names for the entries of a folder, all at once: the position is a number in this list
 static void list(File &f) {
@@ -102,7 +120,7 @@ static int set_mode(const S &p, mode_t m) { char b[8]; const int n = sprintf(b, 
 static int open_at(int d, const char *path, int fl, mode_t mode) {
     S p = full_path(d, path), q; if (p.empty()) return -1; const bool cx = fl & O_CLOEXEC; if (special(p, q)) { if (q.empty()) return bad(ENOENT); if (p.compare(0, g_proc.size(), g_proc) == 0 && device(q) != File::DISK) { const FileP f = file_of(atoi(p.c_str() + g_proc.size())); return f ? file_put(f, cx) : -1; } p = q; }
     if (const auto k = device(p); k != File::DISK) { HANDLE h = INVALID_HANDLE_VALUE; if (k == File::CONSOLE && (h = CreateFileW(fl & 3 ? L"CONOUT$" : L"CONIN$", GENERIC_READ | GENERIC_WRITE, 3, nullptr, OPEN_EXISTING, 0, nullptr)) == INVALID_HANDLE_VALUE) return bad(ENXIO); return file_put(make(k, h, fl & ~O_CLOEXEC, p), cx); }
-    if (!drive(p)) return bad(ENOENT); p = resolve(p, !(fl & (O_NOFOLLOW | O_EXCL))); if (p.empty()) return -1; const W w = win_path(p); const DWORD a = GetFileAttributesW(w.c_str()); const bool there = a != INVALID_FILE_ATTRIBUTES, dir = there && a & FILE_ATTRIBUTE_DIRECTORY; if (!there && !(fl & O_CREAT)) return bad_path(p);
+    if (!drive(p)) return bad(ENOENT); DWORD a = 0; p = resolve(p, !(fl & (O_NOFOLLOW | O_EXCL)), &a); if (p.empty()) return -1; const W w = win_path(p); if (!a) a = look(p); const bool there = a != INVALID_FILE_ATTRIBUTES, dir = there && a & FILE_ATTRIBUTE_DIRECTORY; if (!there && !(fl & O_CREAT)) return bad_path(p);
     if (there && fl & O_CREAT && fl & O_EXCL) return bad(EEXIST); if (there && is_link(a, w) && !(fl & O_PATH)) return bad(ELOOP); if (dir && (fl & 3 || fl & O_CREAT)) return bad(EISDIR); if (there && !dir && fl & O_DIRECTORY) return bad(ENOTDIR);
     const DWORD acc = fl & O_PATH ? FILE_READ_ATTRIBUTES : dir ? FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE : ((fl & 3) != O_WRONLY ? GENERIC_READ : 0) | (fl & 3 ? GENERIC_WRITE : 0) | FILE_READ_ATTRIBUTES; const HANDLE h = open_win(w, acc, fl & O_CREAT ? fl & O_EXCL ? CREATE_NEW : OPEN_ALWAYS : OPEN_EXISTING, false); if (h == INVALID_HANDLE_VALUE) return bad_win(); const bool made = !there;
     if (fl & O_TRUNC && fl & 3 && there) { FILE_END_OF_FILE_INFO z{}; if (!SetFileInformationByHandle(h, FileEndOfFileInfo, &z, sizeof z)) { const int e = win_errno(); CloseHandle(h); return bad(e); } } if (made) set_mode(p, mode & ~g_umask);
@@ -197,7 +215,7 @@ int symlinkat(const char *to, int d, const char *p) {                           
     PATH(q, full_path(d, p)); const W w = win_path(resolve(q, false)); const HANDLE h = CreateFileW(w.c_str(), GENERIC_WRITE, 7, nullptr, CREATE_NEW, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr); if (h == INVALID_HANDLE_VALUE) return bad_win(); const size_t n = strlen(to); std::vector<u8> b(12 + n); *(DWORD *)&b[0] = 0xA000001D; *(u16 *)&b[4] = (u16)(4 + n); b[8] = 2; memcpy(&b[12], to, n);
     DWORD k; const bool ok = DeviceIoControl(h, FSCTL_SET_REPARSE_POINT, b.data(), (DWORD)b.size(), nullptr, 0, &k, nullptr); const int e = win_errno(); CloseHandle(h); if (ok) return 0; DeleteFileW(w.c_str()); return bad(e); }
 int symlink(const char *to, const char *p) { return symlinkat(to, AT_FDCWD, p); }
-ssize_t readlinkat(int d, const char *p, char *b, size_t n) { PATH(f, full_path(d, p)); S t; if (f == "/proc/self") t = std::to_string(getpid()); else if (special(f, t)) { if (t.empty()) return bad(ENOENT); } else { const W w = win_path(resolve(f, false)); const DWORD a = GetFileAttributesW(w.c_str()); if (a == INVALID_FILE_ATTRIBUTES) return bad_win(); if (!(a & FILE_ATTRIBUTE_REPARSE_POINT)) return bad(EINVAL); if (!link_text(w, t)) return -1; } n = std::min(n, t.size()); memcpy(b, t.data(), n); return n; }
+ssize_t readlinkat(int d, const char *p, char *b, size_t n) { PATH(f, full_path(d, p)); S t; if (f == "/proc/self") t = std::to_string(getpid()); else if (special(f, t)) { if (t.empty()) return bad(ENOENT); } else { DWORD a = 0; const S q = resolve(f, false, &a); const W w = win_path(q); if (!a) a = look(q); if (a == INVALID_FILE_ATTRIBUTES) return bad_win(); if (!(a & FILE_ATTRIBUTE_REPARSE_POINT)) return bad(EINVAL); if (!link_text(w, t)) return -1; } n = std::min(n, t.size()); memcpy(b, t.data(), n); return n; }
 ssize_t readlink(const char *p, char *b, size_t n) { return readlinkat(AT_FDCWD, p, b, n); }
 char *realpath(const char *p, char *b) { struct stat s; if (stat(p, &s)) return nullptr; const S r = name_of(p, true); if (!b) b = (char *)malloc(r.size() + 1); memcpy(b, r.c_str(), r.size() + 1); return b; }
 int mkdirat(int d, const char *p, mode_t m) { PATH(f, full_path(d, p)); const S q = resolve(f, false); if (!CreateDirectoryW(win_path(q).c_str(), nullptr)) return bad_win(); set_mode(q, m & ~g_umask); return 0; }

@@ -6,7 +6,7 @@
 |---|---|---|
 | System | x86-64 with glibc 2.39 or newer: Ubuntu 24.04, Debian 13, Fedora 40 or later | Windows 11, x86-64 |
 | Processor | Intel or AMD with AVX2 and F16C | the same |
-| Graphics | a Vulkan driver | the same |
+| Graphics | a Vulkan driver; tried with NVIDIA and Intel | the same; tried with NVIDIA. With Intel's UHD 770 the device stays at the Apple logo |
 | Memory | about 5 GB for each running device. Tried with 64 GB only; 16 GB should do for one | 8 to 9 GB for each running device (the app shows only the part that its programs hold, 4 to 5 GB). Tried with 64 GB only. Windows also counts what is only promised, some 16 GB: 32 GB, or a large page file |
 | Disk, to set up | 37 GB, or 26 GB if you have Apple's file. Another model with the same version: 22 GB, or 11 GB. Disks other than btrfs and XFS: 8 GB more | 45 GB, or 34 GB if you have Apple's file |
 | Disk, afterwards | 24 GB for each iOS version; on btrfs or XFS some 8 GB for another model with the same version. A device costs almost nothing at first on btrfs or XFS, 3 to 6 GB on others | 23 GB for each iOS version, and 3 to 6 GB for each device |

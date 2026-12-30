@@ -186,8 +186,8 @@ On December 31, 2026, after pull request 8 (apps by others, the progress bar), s
 
 Wrong and changed:
 
-- OpenGL's picture was upside down (VLC). OpenGL has the GPU turn it, by a flag that Apple's driver for virtual devices does not hand on. `AGX_GL_VIEWPORT_INVERT_CONFIG=UPPER_LEFT` (`start` in `src/proc.cpp`) makes OpenGL turn it itself. `tools/checks/OpenGL` checks it. This is for both systems, and not tried on Windows yet.
-- osu! stayed black for minutes. Realm watches a pipe with `EV_CLEAR`, which tells of new bytes only, and never empties it. The engine told of the old ones again and again, thousands of times a second. On Linux such a pipe is now watched with `EPOLLET` (`src/kq.cpp`); `tools/checks/Files` checks it. Windows' `epoll` (`src/windows/posix/events.cpp`) has no `EPOLLET`, so there it is probably still so.
+- OpenGL's picture was upside down (VLC). OpenGL has the GPU turn it, by a flag that Apple's driver for virtual devices does not hand on. `AGX_GL_VIEWPORT_INVERT_CONFIG=UPPER_LEFT` (`start` in `src/proc.cpp`) makes OpenGL turn it itself. `tools/checks/OpenGL` checks it. This is for both systems: Windows had it too.
+- osu! stayed black for minutes. Realm watches a pipe with `EV_CLEAR`, which tells of new bytes only, and never empties it. The engine told of the old ones again and again, thousands of times a second. On Linux such a pipe is now watched with `EPOLLET` (`src/kq.cpp`); `tools/checks/Files` checks it. Windows' `epoll` (`src/windows/posix/events.cpp`) knows `EPOLLET` for pipes since then, too.
 
 Not new, 0.2.0 does it too: a link opened with `ios url` while a video fills the screen only closes the video; the next one opens.
 
@@ -286,6 +286,26 @@ The battery icon is empty; a switched-off screen keeps its last picture in the w
 the Duo (iOS 27.1) and the 16 (iOS 26.6.2) are untested.
 
 ## Tried again on Windows
+
+On December 31, 2026, what was changed on Linux after pull request 8, same PC (NVIDIA), with new phones: an iPad (A16) and a normal and two slim iPhones 16, all with 26.6.2.
+
+| | |
+|---|---|
+| Build | The engine and the app, and a second time there is nothing to do |
+| OpenGL | Before: `OPENGL WRONG`, and VLC's picture upside down. Now `OPENGL OK` on the iPad and the iPhone, and a video with "TOP" and "BOTTOM" in it is upright in VLC, in the right colours |
+| A pipe with old bytes | Before: `FILES BAD: old bytes are told of again`. Now `FILES OK`. osu!'s first page after its first start: 21 s, before 23 s, so it was never black for minutes here. At its first page it keeps 3.6 cores busy instead of 4 |
+| As before | `examples/Hello`, `THREADS OK`, `XCODE OK`, Saber, `posixtest` 1206 of 1206; on Linux (WSL) the engine builds and `posixtest` says 1173 of 1173 |
+| Ten minutes of use | Settings, Safari with two pages, Home, an app, ten rounds on a normal iPhone 16. The first time the phone stopped, see below; after the fix it ran through. Safari played an MP4 with sound |
+| Intel graphics | UHD 770, driver 32.0.101.7085: does not work, see below |
+
+**Many pages in Safari ended the whole phone** ("the shared region is full"), in 0.2.0 and on Linux too. Safari keeps 512 MB of the shared region for the code of each page's process, and the allocator, which knew only powers of two, made 1 GB of it: the region has 16. Now a large block takes what it needs (`sh_size`, `src/ipc.cpp`), and with less than
+6 GB left the page longest out of sight is ended (`keep_small`, `src/proc.cpp`), as iOS does it; Safari loads it again when it is looked at. 45 pages in a row, one every 4 s, leave more than 3 GB. On Linux only the build and the tests ran, no phone.
+
+**Intel graphics: the picture stays at the Apple logo.** The first drawings go well, then `vkQueueSubmit` says `ERROR_DEVICE_LOST`. The library makes the device again, but the pictures from before are gone, and iOS does not draw them anew. One of some twenty starts got through. Windows' own log has no hang of the card. It
+comes with quite different work (drawing, computing, copying), nearly always with a piece of the iPhone's memory that the card was given just before (`VK_EXT_external_memory_host`); without that extension nothing is lost, but nothing can be shown either. What it is not: the pixel interlock, local reads, or feedback loops; memory that is not there yet; submitting,
+allocating and freeing at the same time; the import's alignment. On Linux the same card works, with Mesa's driver. Next: Vulkan's validation layer, a newer driver, and a small program of its own that does nothing but such imports.
+
+### On December 26, 2026
 
 December 26, 2026, on the PC above (iPhone 16, iOS 26.6.2). What had been done on Linux since the last test here, and what came of it:
 

@@ -350,6 +350,8 @@ Those minutes are `lsd`, one thread that asks for some 25,000 files. On Windows 
 
 After its first start iOS also runs its migration (`datamigrator`, the Apple logo with a bar) and notes the end in `com.apple.migration.plist` (`LastSystemVersion`). A clean phone that was stopped before that has no note, so each copy of it shows the logo again, for minutes. Setup and `slim_base` now wait for the note (`settle` in `ios`), and `ios create` finishes a clean phone without it once.
 
+While it finishes, iOS also puts back every one of its apps that is missing, and the full phone saves the picture of its wallpaper, which a slim one only shows (it does not run `PosterBoard`). So a slim system is made only from a finished clean phone; one that is unfinished, or has the apps again, is thrown away and made anew.
+
 Tested on Windows: an iPhone 16 and an iPad (A16), slim from the start and later, Settings, Safari with a page, Photos, Maps, Notes, Calendar, `tools/checks/Xcode`. Not tested: a computer with 16 GB.
 
 ## Memory: the shared region

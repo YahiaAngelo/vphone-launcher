@@ -66,11 +66,16 @@ def write(device, keep):
         os.replace(f + '.new', f)
     if now: open(mine, 'w').write('\n'.join(sorted(now)))
     elif was: os.unlink(mine)
+def apps(device):
+    """The folders of those of APPS that a device has on its disk."""
+    r = []
+    for p in glob.glob(device + '/data/var/containers/Bundle/Application/*/*.app/Info.plist'):
+        with open(p, 'rb') as f: i = plistlib.load(f).get('CFBundleIdentifier', '')
+        if i.removeprefix('com.apple.') in APPS and i.startswith('com.apple.'): r.append(os.path.dirname(os.path.dirname(p)))
+    return r
 def without_apps(device, wipe):
     """Takes APPS from the disk of a device that is off, and the register of apps, which iOS then makes anew: that takes the next start some two minutes, once. Without that the icons stay, empty."""
-    v = device + '/data/var'; gone = 0
-    for p in glob.glob(v + '/containers/Bundle/Application/*/*.app/Info.plist'):
-        with open(p, 'rb') as f: i = plistlib.load(f).get('CFBundleIdentifier', '')
-        if i.removeprefix('com.apple.') in APPS and i.startswith('com.apple.'): wipe(os.path.dirname(os.path.dirname(p))); gone += 1
-    for p in glob.glob(v + '/mobile/Containers/Data/InternalDaemon/*/Library/Caches/com.apple.LaunchServices-*.csstore'): os.unlink(p)
-    return gone
+    gone = apps(device)
+    for p in gone: wipe(p)
+    for p in glob.glob(device + '/data/var/mobile/Containers/Data/InternalDaemon/*/Library/Caches/com.apple.LaunchServices-*.csstore'): os.unlink(p)
+    return len(gone)

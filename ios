@@ -147,6 +147,9 @@ def migrated(d):
     """Whether iOS has finished its work after the first start, and noted that: a phone that was stopped before does it again, for minutes, with the Apple logo, and so does each copy of it."""
     try: return plistlib.load(open(d + '/data/var/mobile/Library/Preferences/com.apple.migration.plist', 'rb')).get('LastSystemVersion') == json.load(open(d + '/device.json'))['build']
     except (OSError, ValueError, KeyError, plistlib.InvalidFileException): return False
+def pictured(d):
+    """Whether a phone has saved the picture of its wallpaper: only a full phone draws one, and a slim one, a copy of it, shows it."""
+    return bool(glob.glob(d + '/data/var/mobile/Containers/Data/Application/*/Library/Application Support/PRBPosterExtensionDataStore/*/Extensions/*/configurations/*/versions/*/scratch/SnapshotCache.cachedb/*'))
 def first_start(d, system, least, most):
     """Starts a phone that others will be copies of, until iOS has done what it had to, and stops it. What is set for it here is set back."""
     global D, LOG, S; was = D, LOG, S, dict(os.environ); D = d; LOG = D + '/run.log'; S = system
@@ -163,19 +166,26 @@ def settle(least, most):
     while not migrated(D) and time.time() - t < 1200:
         if not runs(): die('the phone has stopped')
         time.sleep(2)
+    t = time.time()
+    while json.load(open(D + '/device.json')).get('slim') is None and not pictured(D) and time.time() - t < 120 and runs(): time.sleep(2)
     calm(least, most)
-def finished(clean):
-    """Versions before 0.2.0 could stop a clean phone too early: that is made good once."""
-    if migrated(clean): return
+def finished(clean, picture=False):
+    """Versions before 0.2.0 could stop a clean phone too early: that is made good once. picture: that of its wallpaper too, which often comes only at the start after."""
+    if migrated(clean) and (pictured(clean) or not picture): return
     lock = clean + '.pid'
     if os.path.exists(lock) and environ(int(open(lock).read() or 0)): die('the clean phone is being finished already: try again when it is ready')
     open(lock, 'w').write(str(os.getpid()))
-    try: print('Finishing the clean phone of this iOS, once: that takes some minutes', flush=True); first_start(clean, os.path.dirname(clean), 10, 60)
+    try:
+        print('Finishing the clean phone of this iOS, once: that takes some minutes', flush=True)
+        for _ in range(2):
+            first_start(clean, os.path.dirname(clean), 10, 60)
+            if pictured(clean): break
     finally: os.unlink(lock)
 def slim_base(clean):
     """The clean phone that new slim ones are copies of: without the apps in tools/slim.py, and started once since. It is made at the first slim phone of an iOS."""
-    global D; from slim import without_apps; b = os.path.dirname(clean) + '/slim'
-    if os.path.exists(b + '/device.json'): finished(b); return b
+    global D; from slim import apps, without_apps; b = os.path.dirname(clean) + '/slim'
+    if os.path.exists(b + '/device.json') and migrated(b) and not apps(b): return b      # else it is made again: iOS puts missing apps back while it finishes
+    finished(clean, True)
     t = b + '.part'; lock = t + '.pid'
     if os.path.exists(lock) and environ(int(open(lock).read() or 0)): die('the slim system is being made already: try again when it is ready')
     open(lock, 'w').write(str(os.getpid())); was = D
@@ -184,7 +194,9 @@ def slim_base(clean):
         print('Making a slim system, once for this iOS: that takes some minutes', flush=True); os.makedirs(t); clone(clean + '/data', t + '/data'); without_apps(t, wipe)
         x = json.load(open(clean + '/device.json')); x['slim'] = []; open(t + '/device.json', 'w').write(json.dumps(x, indent=1))
         print('Starting it once, so that iOS lists its apps anew: the longest part, some minutes', flush=True)
-        first_start(t, os.path.dirname(clean), 15, 60); settled(t, b); return b
+        first_start(t, os.path.dirname(clean), 15, 60)
+        if os.path.exists(b): D = b; stop(); wipe(b)
+        settled(t, b); return b
     finally: D = was; os.unlink(lock)
 def settled(a, b):
     for i in range(50):                                                         # Windows refuses while somebody, the app or a virus scanner, reads a file in it

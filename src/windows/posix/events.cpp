@@ -106,8 +106,9 @@ int epoll_wait(int e, struct epoll_event *v, int n, int ms) {
         if (k) return k; const i64 t = posix_now(); if (t >= end) return 0; const i64 till = soon ? std::min(end, t + soon * 1000000ll) : end; if ((till == INT64_MAX ? WaitForSingleObjectEx(p.wake, INFINITE, TRUE) : posix_wait_till(p.wake, till)) == WAIT_IO_COMPLETION) return bad(EINTR); }
 }
 int poll(struct pollfd *p, nfds_t n, int ms) {
+    static const HANDLE never = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     const i64 end = posix_now() + (ms < 0 ? 0 : ms) * 1000000ll; std::vector<FileP> f(n); for (nfds_t i = 0; i < n; i++) if (p[i].fd >= 0) f[i] = file_of(p[i].fd);
-    for (;;) { int k = 0; for (nfds_t i = 0; i < n; i++) { p[i].revents = p[i].fd < 0 ? 0 : !f[i] ? POLLNVAL : posix_ready(*f[i], p[i].events); k += p[i].revents != 0; } if (k || !ms || (ms > 0 && posix_now() >= end)) return k; if (SleepEx(1, TRUE) == WAIT_IO_COMPLETION) return bad(EINTR); }
+    for (;;) { int k = 0; for (nfds_t i = 0; i < n; i++) { p[i].revents = p[i].fd < 0 ? 0 : !f[i] ? POLLNVAL : posix_ready(*f[i], p[i].events); k += p[i].revents != 0; } if (k || !ms || (ms > 0 && posix_now() >= end)) return k; const i64 step = posix_now() + 1000000; if (posix_wait_till(never, ms > 0 ? std::min(end, step) : step) == WAIT_IO_COMPLETION) return bad(EINTR); }      // (SleepEx's milliseconds are up to two long, and eight of them add up)
 }
 int pselect(int n, fd_set *r, fd_set *w, fd_set *x, const struct timespec *t, const sigset_t *) {
     std::vector<struct pollfd> p; for (int i = 0; i < n; i++) { short e = (r && FD_ISSET(i, r) ? POLLIN : 0) | (w && FD_ISSET(i, w) ? POLLOUT : 0) | (x && FD_ISSET(i, x) ? POLLPRI : 0); if (e) p.push_back({i, e, 0}); }

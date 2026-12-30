@@ -88,7 +88,7 @@ It does not replace a real iPhone: try your app on one before you publish it.
 - **Bluetooth, cellular, and IPv6 inside a device.** On Windows its connections still go over IPv6 where a site has it. The camera and the sensors are stand-ins.
 - Some background services of iOS still stop now and then.
 
-Apps by others, as `.ipa` files, that were tried on Windows: VLC (plays videos, with OpenGL), Saber (Flutter) and osu! (.NET, with the Realm database).
+Apps by others, as `.ipa` files, that were tried on Linux and Windows: VLC (plays videos, with OpenGL), Saber (Flutter) and osu! (.NET, with the Realm database; no song was played).
 
 ## What was tried
 

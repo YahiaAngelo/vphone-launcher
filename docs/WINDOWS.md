@@ -170,6 +170,28 @@ Not known yet: how the translation image is shared, how fast a new process is wi
 
 ## Tested on Linux
 
+On December 31, 2026, after pull request 8 (apps by others, the progress bar), same PC, with new phones: iPhone 16 and iPad (A16) with 26.6.2, iPhone Duo with 27.1; the iPad and the Duo slim.
+
+| | |
+|---|---|
+| Ten minutes of use | Settings, Safari with two sites and a video, Photos, VLC, Home, 11 rounds on a normal iPhone 16: no app crashed, the home screen never started again. Three background programs gave up: `ContactsCoreSpotlightExtension` six times, `BackgroundShortcutRunner` twice (once with 0.2.0 too), `fileproviderd` once |
+| As in 0.2.0 | `examples/Hello`, `ios debug` with a breakpoint, `THREADS OK`, `FILES OK`, `XCODE OK`, all 8 programs of `checks.sh` |
+| Against the 0.2.0 package | The same on the same phones: Settings scrolls with 117 to 119 frames a second; with Settings, Safari and Photos open 7.4 GB, a slim iPhone 16 4.8 GB (35 % less) |
+| VLC | An H.264 video on all three, right colours, the right way up; its sound goes to PipeWire |
+| Saber, osu! | On the iPhone 16. Saber: a new note, drawn on. osu!: its welcome 19 s after a first start, the first pages of its setup |
+| Safari | Pages on all three; on the iPhone 16 an MP4 with sound, 7 s recorded from PipeWire without a gap |
+| Progress bar | The first slim iPad in the app, "Hide" and back: 1 min 59 s. The first slim Duo with `ios create` |
+| Not tried | The bar while a system is set up from Apple's download, a song in osu!, Saber and osu! on the Duo and the iPad, Linux without PipeWire |
+
+Wrong and changed:
+
+- OpenGL's picture was upside down (VLC). OpenGL has the GPU turn it, by a flag that Apple's driver for virtual devices does not hand on. `AGX_GL_VIEWPORT_INVERT_CONFIG=UPPER_LEFT` (`start` in `src/proc.cpp`) makes OpenGL turn it itself. `tools/checks/OpenGL` checks it. This is for both systems, and not tried on Windows yet.
+- osu! stayed black for minutes. Realm watches a pipe with `EV_CLEAR`, which tells of new bytes only, and never empties it. The engine told of the old ones again and again, thousands of times a second. On Linux such a pipe is now watched with `EPOLLET` (`src/kq.cpp`); `tools/checks/Files` checks it. Windows' `epoll` (`src/windows/posix/events.cpp`) has no `EPOLLET`, so there it is probably still so.
+
+Not new, 0.2.0 does it too: a link opened with `ios url` while a video fills the screen only closes the video; the next one opens.
+
+### For release 0.2.0
+
 On December 30, 2026, the slim devices, video and sound, same PC (Omarchy, i7-14700K, RTX 4080 SUPER, PipeWire), with new phones: iPhone 16 and iPad (A16) with 26.6.2, iPhone Duo with 27.1.
 
 | | |
@@ -434,7 +456,7 @@ Three apps from the internet that failed, each for reasons that concern many app
 - **Realm (osu! and very many others): `mkfifo` was missing.** Windows has no pipes that are files. `src/windows/posix/events.cpp` has its own: a marked file, and shared memory that Windows lets go of by itself when its last user is gone.
 - .NET also asks dyld for the list of loaded libraries (`task_info`), and on Windows Clang's own `setjmp` came back with a wrong frame pointer (`posix_setjmp`).
 
-Tried on Windows, on a slim iPhone 16 with iOS 26.6.2: VLC plays an H.264 video in the right colours; Saber opens and takes touches; osu! reaches its menu and its first setup, which was clicked through. Not tried: a whole game of osu!, its sound, VLC with other formats or subtitles, other OpenGL apps. On Linux the engine, the translator's tests, the file tests and reims-vgpu's tests of drawing commands ran in WSL; the three apps have not run there.
+Tried on Windows, on a slim iPhone 16 with iOS 26.6.2: VLC plays an H.264 video in the right colours; Saber opens and takes touches; osu! reaches its menu and its first setup, which was clicked through. Not tried: a whole game of osu!, its sound, VLC with other formats or subtitles, other OpenGL apps. On Linux all three run too: see "Tested on Linux".
 
 Three calls of iOS's surfaces, 0x20, 0x28 and 0x29, are still not answered (`surface call … not handled` in the log). No harm was seen.
 

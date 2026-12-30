@@ -74,6 +74,7 @@ In PowerShell: `$env:IOSRUN_FPS = 1; ios start`. They stay for that terminal.
 | `tools/windows/build.sh os` | On Windows: the platform layer, memory, processes and network |
 | `tools/windows/programs.sh` | On Windows: programs of iOS, without starting a device. It needs a part of a system in `systems/mini`; see [WINDOWS.md](WINDOWS.md) |
 | `tools/linkprobe` | Linked signals, inside a running device; the exit code is the number of wrong answers. See 'Sound' in [WINDOWS.md](WINDOWS.md) |
+| `tools/checks/Threads`, `Files`, `Xcode`, `OpenGL` | Apps for `ios run`: each says `OK`, or what is wrong |
 | `tools/checks/noapple.sh` | That nothing of Apple's is in the repository. Run it before each commit |
 
 Then with a device of your own for tests: start it, open Settings and Safari, turn it, run `examples/Hello`, let it crash.

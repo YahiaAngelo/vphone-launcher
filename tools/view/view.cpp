@@ -4,7 +4,7 @@
 // view logs [NAME,NAME+]: whose system log messages go to run.log from now on (+: its libraries' too; nothing: nobody's).
 // Only on Windows, where a phone's programs and sockets are not the system's: view ps: its programs, with their paths. view in NAME PROGRAM [ARGUMENTS]: starts a program inside the phone with the services and the user of
 // its program NAME, and ends with its code (or 20 seconds later, 124). view relay SOCKET: standard input and output for a socket of the phone's. view link TARGET PATH: a link as the phone's disk has them. view links PATH: where one leads. view join PROCESS TABLE: a debugger wants to join it.
-// view copy FROM TO [open|say] and view erase FOLDER: a phone's files (tools/windows/disk.cpp).
+// view copy FROM TO [open|say] and view erase FOLDER, view case FOLDER: a phone's files (tools/windows/disk.cpp).
 // Looks at the phone whose folder IOSRUN_DEVICE names (or IOSRUN_SHM: a shared region).
 #include "../../src/ipc.h"
 #include "../../src/screen.h"
@@ -17,7 +17,7 @@
 #include <string>
 // ---- fingers and keys, straight to the input drivers (src/hid.cpp) ---------------------------------------------------------
 #ifdef _WIN32
-int disk_copy(const char *from, const char *to, bool open, bool say); int disk_erase(const char *at);   // disk.cpp
+int disk_copy(const char *from, const char *to, bool open, bool say); int disk_erase(const char *at); int disk_case(const char *at);   // disk.cpp
 int inside(const char *boot, int c, char **v); void outside_wake(const char *boot, uint64_t at);   // inside.cpp
 static std::string newest(); static void wake(uint32_t *w) { outside_wake(newest().c_str(), (uint64_t)w); }
 static void lock() {} static void unlock() {}        // not from outside: whoever waits for the lock sleeps in the phone's own list, which this program does not serve
@@ -64,7 +64,7 @@ int main(int c, char **v) {
     if (c > 2 && !strcmp(v[1], "relay")) return relay(v[2]);
     if (c > 3 && !strcmp(v[1], "join")) return !posix_signal_from_outside(atoi(v[2]), strtoull(v[3], nullptr, 16), SIGRTMIN + 10);      // PROCESS TABLE: a running program lets a debugger in (src/debug.cpp)
     if (c > 3 && !strcmp(v[1], "link")) { const std::string n = std::string(v[3]) + ".new"; unlink(n.c_str()); if (symlink(v[2], n.c_str()) || rename(n.c_str(), v[3])) { perror(v[3]); return 1; } return 0; }
-    if (c > 3 && !strcmp(v[1], "copy")) return disk_copy(v[2], v[3], c > 4 && !strcmp(v[4], "open"), c > 4 && !strcmp(v[4], "say")); if (c > 2 && !strcmp(v[1], "erase")) return disk_erase(v[2]);
+    if (c > 3 && !strcmp(v[1], "copy")) return disk_copy(v[2], v[3], c > 4 && !strcmp(v[4], "open"), c > 4 && !strcmp(v[4], "say")); if (c > 2 && !strcmp(v[1], "erase")) return disk_erase(v[2]); if (c > 2 && !strcmp(v[1], "case")) return disk_case(v[2]);
     if (c > 2 && !strcmp(v[1], "links")) { char b[4096]; const ssize_t n = readlink(v[2], b, sizeof b); if (n < 0) return 1; printf("%.*s\n", (int)n, b); return 0; }
     if (c > 1 && !strcmp(v[1], "ps")) { if (look(); !g_len) { fprintf(stderr, "no phone runs there\n"); return 1; } for (auto &[p, s] : *SH->spaces) if (!s->dead) printf("%d %s %s\n", p, s->name, s->path); return 0; }
     if (c > 3 && !strcmp(v[1], "in")) { const std::string b = newest(); if (b.empty()) { fprintf(stderr, "no phone runs there\n"); return 1; } return inside(b.c_str(), c - 2, v + 2); }

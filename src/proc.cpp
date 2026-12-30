@@ -126,7 +126,7 @@ static int start(Thread &t, u64 pidp, const char *path, u64 desc, u64 argv, u64 
         if (pa) { int n = *(int *)(pa + 4), reg = 0; for (int i = 0; i < n; i++) { const u32 *q = (u32 *)(pa + 8 + 24 * i); Port *p = nullptr; if (q[0] == 0 && q[5] < 16) { if (copyin(g_space, q[2], COPY_SEND, &p)) return 22; if (ns->special[q[5]]) drop_right(ns->special[q[5]], MOVE_SEND); ns->special[q[5]] = p; } else if (q[0] == 4 && reg < 3) { copyin(g_space, q[2], COPY_SEND, &p); if (ns->registered[reg]) drop_right(ns->registered[reg], MOVE_SEND); ns->registered[reg++] = p; } } } }
     if (!ns->container[0]) snprintf(ns->container, sizeof ns->container, "%s", mine.c_str());
     for (int m = 1; m < 32; m++) if (g_act[m].fn == 1 && !((fl & 4) && sigdef >> (m - 1) & 1)) b->ignored |= 1u << m;
-    char be[40]; snprintf(be, sizeof be, "IOSRUN_BOOT=%lx", (u64)b); std::string je = "IOSRUN_JOIN=" + g_shpath; std::vector<std::string> keep{be, je}; for (char **e = environ; *e; e++) if (!strncmp(*e, "IOSRUN_", 7) && strncmp(*e, "IOSRUN_BOOT", 11) && strncmp(*e, "IOSRUN_JOIN", 11)) keep.push_back(*e); else if (!strncmp(*e, "HOME=", 5) || !strncmp(*e, "REIMS_", 6) || !strncmp(*e, "VK_", 3) || !strncmp(*e, "METAL2VULKAN_", 13)) keep.push_back(*e);
+    char be[40]; snprintf(be, sizeof be, "IOSRUN_BOOT=%lx", (u64)b); std::string je = "IOSRUN_JOIN=" + g_shpath; std::vector<std::string> keep{be, je}; for (char **e = environ; *e; e++) if (!strncmp(*e, "IOSRUN_", 7) && strncmp(*e, "IOSRUN_BOOT", 11) && strncmp(*e, "IOSRUN_JOIN", 11)) keep.push_back(*e); else if (!strncmp(*e, "HOME=", 5) || !strncmp(*e, "REIMS_", 6) || !strncmp(*e, "VK_", 3) || !strncmp(*e, "M2V_", 4) || !strncmp(*e, "METAL2VULKAN_", 13)) keep.push_back(*e);
     std::vector<char *> ev; for (auto &s : keep) ev.push_back(s.data()); ev.push_back(nullptr); char *av[] = {(char *)"iosrun", (char *)path, nullptr}; sigset_t all, old, want = fl & 8 ? host_mask(sigmask) : sigset_t{}; sigfillset(&all); pthread_sigmask(SIG_SETMASK, &all, &old); if (!(fl & 8)) want = old;
 #ifdef _WIN32   // no fork: what the child would do to itself is planned here
     int e = 0; pid_t c = -1; { Plan p; if (fl & 0x4000) p.close_on_exec(); p.session = fl & 0x400; p.group = fl & 2 ? pgrp : 0; p.group_new = fl & 2 && !pgrp;
@@ -209,7 +209,7 @@ static u64 now_ms() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.t
 // ---- memory. A real iPhone ends programs that have nothing to do when memory is short; launchd starts them again when somebody asks for them. iOS says which: those that
 // launchd follows and that are not busy, and those (apps, widgets) that runningboardd puts in the lowest band. Without this all that ever ran stays, 15 GB after ten minutes.
 void memory_priority(int pid, u64 p) { Locked l; Space *s = pid == getpid() ? g_space : nullptr; if (!s) { auto i = SH->spaces->find(pid); if (i == SH->spaces->end()) return; s = i->second; } const i32 b = *(i32 *)p; if (b != s->band) { s->band = b; s->since = now_ms(); } }
-std::string sh_report(), surface_report();
+std::string sh_report(), surface_report(); u64 sh_room();
 static void keep_small() {                                                      // a thread of launchd's
     const char *e = getenv("IOSRUN_BUDGET"); const u64 most = (u64)((e ? atof(e) : os_budget) * (1ull << 30)); if (!most) return; const bool say = getenv("IOSRUN_IDLE");
     struct Was { u64 at; u32 n; }; std::map<std::string, Was> ended;            // who comes back at once is left alone, longer each time
@@ -219,6 +219,9 @@ static void keep_small() {                                                      
         for (auto &[n, i] : ask) sum += v[i].used = os_used(n);
         if (say) logf("idle: %zu programs, %llu MB, %zu idle", v.size(), (unsigned long long)(sum >> 20), (size_t)std::count_if(v.begin(), v.end(), [](const One &o) { return o.idle; }));
         if (say) { std::string a, b; { Locked l; a = sh_report(); b = surface_report(); } logf("%s", a.c_str()); logf("%s", b.c_str()); }
+        // the region runs out of room: Safari's pages hold 512 MB of it each. The one longest out of sight goes, and is loaded again when it is looked at
+        u64 room; { Locked l; room = sh_room(); } for (int k = room < 3ull << 30 ? 2 : room < 6ull << 30; k; k--) { One *old = nullptr; for (One &o : v) if (o.idle && o.app && !strncmp(o.name.c_str(), "com.apple.WebKit.WebContent", 27) && (!old || o.since < old->since)) old = &o;
+            if (old) { old->idle = false; Locked l; auto i = SH->spaces->find(old->pid); if (i != SH->spaces->end() && !i->second->dead && i->second->since == old->since && !__atomic_load_n(&i->second->waking, __ATOMIC_SEQ_CST) && !kill(old->pid, SIGKILL)) logf("iosrun: ended an old page (%d), %llu MB of room left", old->pid, (unsigned long long)(room >> 20)); } }
         if (sum <= most) continue; std::sort(v.begin(), v.end(), [](const One &a, const One &b) { return std::pair(a.app, a.since) < std::pair(b.app, b.since); });
         for (const One &o : v) { if (sum <= most / 10 * 9) break; if (!o.idle) continue; Was &w = ended[o.name]; if (w.n && now - w.at < 30000ull << std::min(w.n, 6u)) continue;
             Locked l; auto i = SH->spaces->find(o.pid); if (i == SH->spaces->end()) continue; Space *s = i->second; if (s->dead || s->since != o.since || __atomic_load_n(&s->waking, __ATOMIC_SEQ_CST)) continue;   // busy again, or others wait for it to wake them: see suspend_program

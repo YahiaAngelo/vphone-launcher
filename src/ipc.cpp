@@ -33,10 +33,12 @@ static void gpu_free(u64 a) {
     auto &fr = *SH->gpufree; u64 n = (u64)*(u32 *)a << 14; auto i = fr.lower_bound(a); if (i != fr.end() && i->first == a + n) n += i->second, i = fr.erase(i);
     if (i != fr.begin()) if (auto j = std::prev(i); j->first + j->second == a) { j->second += n; return; } fr.emplace_hint(i, a, n);
 }
+// Large ones have 64 KB more, for what stands in front: Safari asks for 512 MB for each page, and would take 1 GB of the 16.
+static u64 sh_size(int c) { return (1ull << c) + (c >= 20 ? 65536 : 0); }
 void *sh_alloc(size_t n, bool gpu) {
-    if (gpu) return gpu_alloc(n); int c = 6; while ((1ull << c) < n + 16) c++; void **fr = SH->freel;
+    if (gpu) return gpu_alloc(n); int c = 6; while (sh_size(c) < n + 16) c++; void **fr = SH->freel;
     if (void *p = fr[c]) { fr[c] = *(void **)p; return p; }
-    u64 sz = 1ull << c, a = c >= 14 ? (SH->bump + 16383) & ~16383ull : SH->bump;   // large blocks start on a page, so that they can be given back
+    u64 sz = sh_size(c), a = c >= 14 ? (SH->bump + 16383) & ~16383ull : SH->bump;   // large blocks start on a page, so that they can be given back
     if (a + sz > SH->end) die("the shared region is full"); SH->bump = a + sz;
     *(u32 *)a = c; ((u32 *)a)[1] = 0; ((u32 *)a)[2] = 0; return (void *)(a + 16);
 }
@@ -45,14 +47,15 @@ void sh_pin(u64 at, u64 size) { for (u64 f = (at - kShared) >> 26, i = f > 4 ? f
 bool sh_pinned(u64 at) { const u64 i = (at - kShared) >> 26; return !i || SH->pinned[i / 64] >> i % 64 & 1; }
 void sh_free(void *p) {
     if (!p) return; u64 a = (u64)p - 16; int c = *(u32 *)a; if (((u32 *)a)[1]) return gpu_free(a);
-    if (c >= 18) for (u64 p = a + 4096, end = a + (1ull << c), n; p < end; p = n) { n = std::min<u64>(end, (p | ((64ull << 20) - 1)) + 1); if (!sh_pinned(p)) os_region_return(p, n - p); }     // give large blocks back, but for what the GPU holds on to
+    if (c >= 18) for (u64 p = a + 4096, end = a + sh_size(c), n; p < end; p = n) { n = std::min<u64>(end, (p | ((64ull << 20) - 1)) + 1); if (!sh_pinned(p)) os_region_return(p, n - p); }     // give large blocks back, but for what the GPU holds on to
     *(void **)p = SH->freel[c]; SH->freel[c] = p;
 }
+u64 sh_room() { u64 n = SH->end - SH->bump; for (int c = 28; c < 48; c++) for (void *p = SH->freel[c]; p; p = *(void **)p) n += sh_size(c); return n; }      // for large blocks. Lock held
 // For IOSRUN_IDLE: what of the region is in use and what lies there free, in MB. Lock held.
 std::string sh_report() {
     std::set<u64> fr; for (int c = 0; c < 48; c++) for (void *p = SH->freel[c]; p; p = *(void **)p) fr.insert((u64)p - 16);
     std::map<int, std::pair<u64, u64>> by; u64 used = 0, idle = 0, gused = 0, gidle = 0, n = 0; char b[200]; std::string o;
-    for (u64 a = kShared + 65536; a < SH->bump;) { const u32 c = *(u32 *)a; if (c < 6 || c > 40) { a = (a | 16383) + 1; continue; } const bool f = fr.count(a); (f ? idle : used) += 1ull << c; (f ? by[c].second : by[c].first) += 1ull << c; a += 1ull << c; }
+    for (u64 a = kShared + 65536; a < SH->bump;) { const u32 c = *(u32 *)a; if (c < 6 || c > 40) { a = (a | 16383) + 1; continue; } const bool f = fr.count(a); (f ? idle : used) += sh_size(c); (f ? by[c].second : by[c].first) += sh_size(c); a += sh_size(c); }
     if (SH->gpufree) for (auto &[at, size] : *SH->gpufree) gidle += size; gused = kShared + kSharedSize - SH->end - gidle; for (auto &[pid, s] : *SH->spaces) n += !s->dead;
     snprintf(b, sizeof b, "region: general %llu used %llu free, for the GPU %llu used %llu free; blocks (used/free)", (unsigned long long)used >> 20, (unsigned long long)idle >> 20, (unsigned long long)gused >> 20, (unsigned long long)gidle >> 20); o = b;
     for (auto &[c, v] : by) if (v.first + v.second >= 4 << 20) { snprintf(b, sizeof b, " %lluK %llu/%llu", (1ull << c) >> 10, (unsigned long long)v.first >> 20, (unsigned long long)v.second >> 20); o += b; }

@@ -179,8 +179,9 @@ On December 30, 2026, the slim devices, video and sound, same PC (Omarchy, i7-14
 | Against 0.1.0 | Lock screen after 15 s, both. Memory with three apps opened 6.1 GB, before 5.8. Settings scrolls with 118 frames a second |
 | Slim | `create --slim` (the first one took 1 min 47 s), `slim on`, `off`, `--keep photos`, each with a start; the switches in the app. Lock screen after 9 s, memory with the same apps 3.2 GB |
 | Video | In Safari H.264 and HEVC (`hvc1`; Safari refuses `hev1`, as on a real iPhone), YouTube |
-| Sound | `tools/checks/Sound` through PipeWire: two tones without a gap (in two of three runs the recording ended before the second tone did). YouTube 24 s without a dropout. iPad: a trailer in Safari, 30 s; it is quieter there, and steady tones are turned down to almost nothing. Duo: both tones, and the trailer while unfolded |
-| Not tried | An older device of the user's, PulseAudio without PipeWire, sound of several devices at once |
+| Sound | `tools/checks/Sound` through PipeWire: two tones without a gap (in two of three runs the recording ended before the second tone did). YouTube 24 s without a dropout. iPad: a trailer in Safari, 30 s; it is quieter there, and steady tones are turned down to almost nothing. Duo: both tones, and the trailer while unfolded. Heard by ear on a headset, with the package: the trailer on an iPhone 16, no fault |
+| The Linux package from GitHub | Checksum, installed in an empty home folder, a new iPhone 16, `examples/Hello`, sound. A phone made with 0.1.0 starts after the update with its app, and `--uninstall` leaves the phones |
+| Not tried | A device used for longer with 0.1.0, a full setup from Apple's download with this version, PulseAudio without PipeWire, sound of several devices at once |
 
 Wrong and changed: the phone was silent, as iOS's programs did not know where the computer's sound service is (`XDG_RUNTIME_DIR`, in `src/os_linux.cpp`). `tools/build.sh`, `checks.sh` and `fps.sh` had one folder written in them.
 

@@ -75,7 +75,7 @@ Xcode and Swift projects also need [the Swift tools](docs/APPS.md#set-up-the-swi
 | Memory | 16 GB should do for one device | 32 GB, or a large page file |
 | Free disk space | 37 GB to set up, 24 GB of it stays in use | 45 GB to set up, 23 GB of it stays in use |
 
-A running device takes about 5 GB of memory on Linux and 8 to 9 GB on Windows. A [slim device](docs/COMMANDS.md#slim-devices) needs about 40 % less. [The details](docs/INSTALL.md#requirements).
+A running device takes 5 to 6 GB of memory on Linux and 8 to 9 GB on Windows. A [slim device](docs/COMMANDS.md#slim-devices) needs about 40 % less. [The details](docs/INSTALL.md#requirements).
 
 ## What does not work
 

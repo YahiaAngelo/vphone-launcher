@@ -51,18 +51,20 @@ void signal_listen(int m) { if (m < 1 || m > 31) return; g_listen |= 1u << m; in
 void proc_exit_by(int host) {                      // die of a signal, without leaving a core file
     { void debug_ended(int code, int sig); debug_ended(0, host); } struct sigaction s{}; s.sa_handler = SIG_DFL; sigaction(host, &s, nullptr); sigset_t u; sigemptyset(&u); sigaddset(&u, host); pthread_sigmask(SIG_UNBLOCK, &u, nullptr); if (!g_boot && !g_guest) unlink(g_shpath.c_str()); raise(host); _exit(128 + host);
 }
-struct Saved { u64 x[31], sp, pc; u32 ps, fpcr, fpsr; std::array<Dynarmic::A64::Vector, 32> v; sigset_t mask; };
+struct Saved { u64 mc; u64 x[31], sp, pc; u32 ps, fpcr, fpsr; std::array<Dynarmic::A64::Vector, 32> v; sigset_t mask; };
+bool catches_faults() { return g_act[11].fn > 1; }
 void deliver_signals(Thread &t) {
-    while (u32 s = t.sigs) { int m = __builtin_ctz(s); t.sigs &= ~(1u << m); Act a = g_act[m]; if (a.fn < 2) continue;
+    while (u32 s = t.sigs) { const bool fault = t.faulted && s >> 11 & 1; const int m = fault ? 11 : __builtin_ctz(s); if (fault) t.faulted = false; t.sigs &= ~(1u << m); Act a = g_act[m]; if (a.fn < 2) continue;
         auto *k = new Saved; for (int i = 0; i < 31; i++) k->x[i] = t.x(i); k->sp = t.jit->GetSP(); k->pc = t.jit->GetPC(); k->ps = t.jit->GetPstate(); k->fpcr = t.jit->GetFpcr(); k->fpsr = t.jit->GetFpsr(); k->v = t.jit->GetVectors();
         sigset_t b = host_mask(a.mask | (a.flags & 0x10 ? 0 : 1u << (m - 1))); pthread_sigmask(SIG_BLOCK, &b, &k->mask); t.saved.push_back(k);
         u64 sp = (a.flags & 1) && t.altsp && !(k->sp > t.altsp && k->sp <= t.altsp + t.altsize) ? t.altsp + t.altsize : k->sp - 128; sp = (sp - 1024) & ~15ull; memset((void *)sp, 0, 1024);
-        u32 *si = (u32 *)sp; si[0] = m; si[3] = t.sigpid; u64 uc = sp + 104, mc = sp + 176; *(u32 *)(uc + 4) = mac_mask(k->mask); *(u64 *)(uc + 40) = 816; *(u64 *)(uc + 48) = mc;
+        u32 *si = (u32 *)sp; si[0] = m; si[3] = t.sigpid; u64 uc = sp + 104, mc = sp + 176; *(u32 *)(uc + 4) = mac_mask(k->mask); *(u64 *)(uc + 40) = 816; *(u64 *)(uc + 48) = mc; k->mc = mc; if (fault) { si[2] = 1; si[3] = 0; *(u64 *)(sp + 24) = *(u64 *)mc = t.fault; *(u32 *)(mc + 8) = 0x92000006 | (t.fault_write ? 0x40 : 0); }
         u64 *ss = (u64 *)(mc + 16); memcpy(ss, k->x, 31 * 8); ss[31] = k->sp; ss[32] = k->pc; *(u32 *)(ss + 33) = k->ps; memcpy((void *)(mc + 16 + 272), &k->v, 512);
         t.setx(0, a.fn); t.setx(1, 30); t.setx(2, m); t.setx(3, sp); t.setx(4, uc); t.setx(5, 0); t.jit->SetSP(sp); t.jit->SetPC(untag(a.tramp) & 0x7fffffffffff); if (g_trace) logf("[%lu] signal %d delivered", t.tid, m); }
 }
 static void sig_return(Thread &t) {
     if (t.saved.empty()) { t.dump("sigreturn without a signal"); _exit(134); } Saved *k = t.saved.back(); t.saved.pop_back();
+    const u64 *ss = (u64 *)(k->mc + 16); memcpy(k->x, ss, 31 * 8); k->sp = ss[31]; k->pc = untag(ss[32]) & 0x7fffffffffff; k->ps = *(u32 *)(ss + 33); memcpy(&k->v, (void *)(k->mc + 16 + 272), 512);       // as the handler left it: .NET goes on elsewhere, with an exception
     for (int i = 0; i < 31; i++) t.setx(i, k->x[i]); t.jit->SetPstate(k->ps); t.jit->SetFpcr(k->fpcr); t.jit->SetFpsr(k->fpsr); t.jit->SetVectors(k->v); t.jump = k->pc; t.jump_sp = k->sp; pthread_sigmask(SIG_SETMASK, &k->mask, nullptr); delete k; t.jit->HaltExecution(Dynarmic::HaltReason::UserDefined1);
 }
 

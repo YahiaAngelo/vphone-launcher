@@ -25,6 +25,12 @@ static int deliver(int s, siginfo_t *i, ucontext_t *u) {
     const struct sigaction a = g_act[s]; if (a.sa_handler == SIG_IGN) return 0; if (a.sa_handler == SIG_DFL) { if (s == SIGCHLD || s == SIGCONT || s == SIGURG || s == SIGWINCH) return 0; if (s == SIGSTOP || s == SIGTSTP) { posix_stop(); return 0; } posix_end_by(s); }
     if (a.sa_flags & SA_SIGINFO) a.sa_sigaction(s, i, u); else a.sa_handler(s); return 0;
 }
+// setjmp: where it returns to, the stack behind that, and the registers a function must keep
+asm(".text\n.globl posix_setjmp\nposix_setjmp:\nmovq (%rsp), %rax\nmovq %rax, (%rcx)\nleaq 8(%rsp), %rax\nmovq %rax, 8(%rcx)\n"
+    "movq %rbx, 16(%rcx)\nmovq %rbp, 24(%rcx)\nmovq %rsi, 32(%rcx)\nmovq %rdi, 40(%rcx)\nmovq %r12, 48(%rcx)\nmovq %r13, 56(%rcx)\nmovq %r14, 64(%rcx)\nmovq %r15, 72(%rcx)\n"
+    "movups %xmm6, 80(%rcx)\nmovups %xmm7, 96(%rcx)\nmovups %xmm8, 112(%rcx)\nmovups %xmm9, 128(%rcx)\nmovups %xmm10, 144(%rcx)\nmovups %xmm11, 160(%rcx)\nmovups %xmm12, 176(%rcx)\nmovups %xmm13, 192(%rcx)\nmovups %xmm14, 208(%rcx)\nmovups %xmm15, 224(%rcx)\nxorl %eax, %eax\nret\n"
+    ".globl posix_longjmp\nposix_longjmp:\nmovq 16(%rcx), %rbx\nmovq 24(%rcx), %rbp\nmovq 32(%rcx), %rsi\nmovq 40(%rcx), %rdi\nmovq 48(%rcx), %r12\nmovq 56(%rcx), %r13\nmovq 64(%rcx), %r14\nmovq 72(%rcx), %r15\n"
+    "movups 80(%rcx), %xmm6\nmovups 96(%rcx), %xmm7\nmovups 112(%rcx), %xmm8\nmovups 128(%rcx), %xmm9\nmovups 144(%rcx), %xmm10\nmovups 160(%rcx), %xmm11\nmovups 176(%rcx), %xmm12\nmovups 192(%rcx), %xmm13\nmovups 208(%rcx), %xmm14\nmovups 224(%rcx), %xmm15\nmovl %edx, %eax\ntestl %eax, %eax\njnz 1f\nincl %eax\n1: movq 8(%rcx), %rsp\njmpq *(%rcx)\n");
 // A handler may put up to three words on the stack of the code it interrupted, as dynarmic's does for a call. Windows keeps the saved vector registers right there until that code goes on, so the words wait in
 // the thread's own slots, and a few instructions push them afterwards: these change no register and no flag.
 static DWORD g_slot[4]; static u8 *g_push[4];

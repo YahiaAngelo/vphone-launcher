@@ -26,10 +26,11 @@ inline int bad(int e) { errno = e; return -1; } inline int bad_win() { return ba
 // An open file: several numbers may mean the same one. Windows' own position is not used, since reading at a place moves it.
 void inet_close(HANDLE h);
 struct File; using FileP = std::shared_ptr<File>;
-struct File { enum Kind { DISK, DIR, CONSOLE, PIPE, EVENT, EMPTY, RANDOM, PLACE, SOCK, LISTEN, EPOLL, PROCESS, INET } kind; HANDLE h = INVALID_HANDLE_VALUE; int fl = 0; S path; std::mutex mu; i64 pos = 0; std::vector<struct dirent> list; bool listed = false; HANDLE h2 = nullptr; std::atomic<u64> count{0};
+struct File { enum Kind { DISK, DIR, CONSOLE, PIPE, EVENT, EMPTY, RANDOM, PLACE, SOCK, LISTEN, EPOLL, PROCESS, INET, FIFO } kind; HANDLE h = INVALID_HANDLE_VALUE; int fl = 0; S path; std::mutex mu; i64 pos = 0; std::vector<struct dirent> list; bool listed = false; HANDLE h2 = nullptr; std::atomic<u64> count{0};
     int fam = 0, type = 0, prio = 0; u32 left = 0; bool eof = false, shut = false; S name, peer; std::mutex in; std::vector<HANDLE> more; std::vector<FileP> came; std::shared_ptr<struct Epoll> ep; int err = 0, rto = 0, sto = 0, tell = 0; std::vector<S> packets; HANDLE alt = INVALID_HANDLE_VALUE; u64 since = 0; u32 other = 0; u16 port = 0;   // alt..port: a connection over IPv6 that is being made, see race() in inet.cpp.
     // sockets: left: of the message being read; more: a listener's waiting ends; came: files that arrived with it. count of a process: its number
-    ~File() { if (alt != INVALID_HANDLE_VALUE) inet_close(alt); if (h != INVALID_HANDLE_VALUE) { if (kind == INET) inet_close(h); else CloseHandle(h); } if (h2) CloseHandle(h2); for (HANDLE x : more) CloseHandle(x); } };
+    std::atomic<struct Ring *> ring{nullptr};    // of a pipe with a name
+    ~File() { if (ring) UnmapViewOfFile((void *)ring.load()); if (alt != INVALID_HANDLE_VALUE) inet_close(alt); if (h != INVALID_HANDLE_VALUE) { if (kind == INET) inet_close(h); else CloseHandle(h); } if (h2) CloseHandle(h2); for (HANDLE x : more) CloseHandle(x); } };
 FileP file_of(int fd); int file_put(FileP f, bool cloexec, int least = 0);                      // null and EBADF; the lowest free number
 extern bool (*posix_reachable)(uint64_t at, uint64_t size);                                    // os_reachable (src/os.h), if the engine is there: before Windows is given an address of the program's
 inline bool os_ready(const void *p, size_t n) { return !posix_reachable || posix_reachable((u64)p, n); }
@@ -47,6 +48,7 @@ short inet_ready(File &f, short want); HANDLE inet_bell(File &f, bool out, int &
 FileP file_new(File::Kind k, HANDLE h, int fl, S path = "");
 short posix_ready(File &f, short want); bool posix_ended(File &f); int posix_pidfd(int pid); int posix_pidfd_getfd(int pidfd, int fd); u32 posix_win(int pid); int posix_pid(u32 win); HANDLE posix_root(); void posix_publish(int fd, FileP f);   // POLLIN and so on; Windows' process numbers; the first process, which keeps handles that are on their way
 i64 pipe_io(File &f, void *p, size_t n, bool out); int pipe_pair(HANDLE &r, HANDLE &w, bool messages); bool pipe_wait(HANDLE h, int ms); i64 sock_io(File &f, void *p, size_t n, int flags, bool out);   // pipe_wait: until there is something to read; false: EINTR
+FileP fifo_open(const S &p, const S &name, int fl); i64 fifo_io(File &f, void *p, size_t n, bool out); u32 fifo_has(File &f);      // a pipe with a name (mkfifo)
 void posix_closed(const FileP &f);                                                            // a number of it was closed
 bool posix_proc(const S &p, S &text);                                                         // what a file of /proc says
 // Waits with an exact end. Windows' counter of milliseconds (GetTickCount64) moves in steps of 15.6, which made iOS's display tick unevenly

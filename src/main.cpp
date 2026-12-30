@@ -144,6 +144,20 @@ static void on_fault(int sig, siginfo_t *si, void *uc) {
     static thread_local bool again; if (again) { (void)!write(g_log, "fault in the fault report\n", 26); proc_exit_by(sig); } again = true; { ucontext_t *u = (ucontext_t *)uc; logf("iosrun: host pc %#llx sp %#llx (binary at %p)", u->uc_mcontext.gregs[REG_RIP], u->uc_mcontext.gregs[REG_RSP], (void *)&install_fault_handler); }
     logf("iosrun: %s: signal %d, address %p", g_space ? g_space->name : "", sig, si->si_addr); if (t_cur) t_cur->dump("fault"); proc_exit_by(sig);
 }
+// A .NET program does not look whether a reference is null: it uses it, and makes an exception of the fault. Its handler needs to know the instruction and the registers, which the translator remembers for such programs only.
+bool catches_faults(); static struct sigaction g_translators[2];
+static bool dotnet() { static const bool is = [] { DIR *d = opendir(host_path(g_exepath.substr(0, g_exepath.rfind('/')).c_str()).c_str()); bool y = false; while (dirent *e = d ? readdir(d) : nullptr) if (const size_t n = strlen(e->d_name); n > 4 && !strcmp(e->d_name + n - 4, ".dll")) { y = true; break; } if (d) closedir(d); return y; }(); return is; }
+[[noreturn]] static void leave_interpreter() { deliver_signals(*t_cur); t_cur->jit->LeaveInterpreter(); }
+static void on_null(int sig, siginfo_t *si, void *uc) {
+    auto *g = ((ucontext_t *)uc)->uc_mcontext.gregs; Thread *t = t_cur; const u64 at = (u64)si->si_addr;
+    if (t && t->jit && at < 0x100000000 && catches_faults()) {      // the first 4 GB, which no program has
+        auto take = [&] { t->fault = at; t->faulted = true; t->sigs |= 1u << 11; };
+        if (t->jit->InInterpreter()) { take(); g[REG_RSP] = ((g[REG_RSP] - 256) & ~15ll) - 8; g[REG_RIP] = (long long)&leave_interpreter; return; }
+        if (const auto pc = t->jit->GuestAccessAtHostAddress(g[REG_RIP])) { take(); t->fault_write = false; t->jit->SetPC(*pc); g[REG_RIP] = (long long)t->jit->ForceReturnAddress(); return; }
+    }
+    const struct sigaction &n = g_translators[sig == SIGBUS]; if (n.sa_flags & SA_SIGINFO && n.sa_sigaction) n.sa_sigaction(sig, si, uc); else on_fault(sig, si, uc);
+}
+static void catch_nulls() { struct sigaction s{}; s.sa_sigaction = on_null; s.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_RESTART; sigaction(SIGSEGV, &s, &g_translators[0]); sigaction(SIGBUS, &s, &g_translators[1]); }
 static void install_fault_handler() {
     static char alt[65536]; stack_t ss{}; ss.ss_sp = alt; ss.ss_size = sizeof alt; sigaltstack(&ss, nullptr);
     struct sigaction sa{}; sa.sa_sigaction = on_fault; sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
@@ -166,11 +180,11 @@ static A64::UserConfig base_config() {
     c.pinned_regs = {32, 0, 8, -1};
     c.shared_translations = true;
     c.persist_svc_lo = 0x180000000; c.persist_svc_hi = 0x300000000;   // aot.cpp
-    c.code_cache_size = 512u << 20;
+    c.code_cache_size = 512u << 20; c.fault_pcs = dotnet();
     return c;
 }
 static std::shared_ptr<A64::Jit::SharedCode> shared_code() {
-    static auto s = [] { auto c = base_config(); c.callbacks = &g_calls; c.tpidr_el0 = &t_cur->tpidr; c.tpidrro_el0 = &t_cur->tls; extern void aot_before(), aot_after(std::shared_ptr<A64::Jit::SharedCode>); aot_before(); auto r = A64::Jit::MakeSharedCode(c); aot_after(r); return r; }();
+    static auto s = [] { auto c = base_config(); c.callbacks = &g_calls; c.tpidr_el0 = &t_cur->tpidr; c.tpidrro_el0 = &t_cur->tls; extern void aot_before(), aot_after(std::shared_ptr<A64::Jit::SharedCode>); aot_before(); auto r = A64::Jit::MakeSharedCode(c); aot_after(r); if (dotnet()) catch_nulls(); return r; }();
     return s;
 }
 static std::atomic<u32> g_cpu{0};

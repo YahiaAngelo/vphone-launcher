@@ -35,7 +35,7 @@ struct Thread {
     std::atomic<int> held{0};                    // how often thread_suspend has stopped it (src/debug.cpp)
     std::atomic<int> want{0}, state{1}; int why = 0; u64 whyat = 0, passed = 0;     // src/debug.cpp
     bool done = false; u64 jump = 0, jump_sp = 0; // set by a call: leave, or go on somewhere else
-    volatile u32 sigs = 0; int sigpid = 0; std::vector<struct Saved *> saved; u64 altsp = 0, altsize = 0;   // signals
+    volatile u32 sigs = 0; int sigpid = 0; u64 fault = 0; bool faulted = false, fault_write = false; std::vector<struct Saved *> saved; u64 altsp = 0, altsize = 0;   // signals
     Thread(); ~Thread();
     u64 x(int i) const { return jit->GetRegister(i); }
     void setx(int i, u64 v) { jit->SetRegister(i, v); }

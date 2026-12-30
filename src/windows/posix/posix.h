@@ -16,10 +16,17 @@
 #include <string>
 #endif
 #include <setjmp.h>
-// Clang's own setjmp and longjmp: the C library's longjmp unwinds the stack through the exception tables, which translated code has none of for every frame.
-typedef void *sigjmp_buf[5];
-#define sigsetjmp(b, m) __builtin_setjmp(b)
-#define siglongjmp(b, v) __builtin_longjmp(b, 1)
+// Our own setjmp and longjmp (process.cpp): the C library's longjmp unwinds the stack through the exception tables, which translated code has none of for every frame, and Clang's own one comes back with a wrong frame pointer into a function with a large frame.
+typedef unsigned long long sigjmp_buf[32];
+#ifdef __cplusplus
+extern "C" {
+#endif
+__attribute__((returns_twice)) int posix_setjmp(unsigned long long *b); __attribute__((noreturn)) void posix_longjmp(const unsigned long long *b, int v);
+#ifdef __cplusplus
+}
+#endif
+#define sigsetjmp(b, m) posix_setjmp(b)
+#define siglongjmp(b, v) posix_longjmp(b, v)
 #if defined(IOSNATIVE) && defined(__cplusplus)
 // The engine prints 64-bit numbers with %lx: a long has 32 bits here, so these read "l" as "ll". %m, the text of errno, is Linux's too.
 #include <stdarg.h>

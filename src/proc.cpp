@@ -106,8 +106,10 @@ static int start(Thread &t, u64 pidp, const char *path, u64 desc, u64 argv, u64 
     const u16 fl = at ? *(u16 *)at : 0; u32 sigdef = at ? *(u32 *)(at + 4) : 0, sigmask = at ? *(u32 *)(at + 8) : 0; int pgrp = at ? *(int *)(at + 12) : 0; const bool exec = (fl & 0x40) || t.x(16) == 59 || (t.x(16) == 0 && !desc);
     // an app that launchd starts by itself, not told of a data folder: see own_folder
     extern std::string own_folder(const std::string &); std::string mine; if (strstr(path, ".app/") && !strncmp(g_space->name, "launchd", 8)) { bool told = false; for (u64 *a = (u64 *)envp; a && *a; a++) told |= !strncmp(gs(*a), "CFFIXED_USER_HOME=", 18); if (!told) mine = own_folder(path); }
-    std::string text = std::string(path) + '\0'; u32 ac = 0, ec = 0; for (u64 *a = (u64 *)argv; a && *a; a++, ac++) text += std::string(gs(*a)) + '\0'; for (u64 *a = (u64 *)envp; a && *a; a++) { if (!mine.empty() && (!strncmp(gs(*a), "HOME=", 5) || !strncmp(gs(*a), "TMPDIR=", 7))) continue; text += std::string(gs(*a)) + '\0'; ec++; }
+    std::string text = std::string(path) + '\0'; u32 ac = 0, ec = 0; for (u64 *a = (u64 *)argv; a && *a; a++, ac++) text += std::string(gs(*a)) + '\0'; for (u64 *a = (u64 *)envp; a && *a; a++) { if (!strncmp(gs(*a), "AGX_GL_VIEWPORT_INVERT_CONFIG=", 30)) continue; if (!mine.empty() && (!strncmp(gs(*a), "HOME=", 5) || !strncmp(gs(*a), "TMPDIR=", 7))) continue; text += std::string(gs(*a)) + '\0'; ec++; }
     if (!mine.empty()) for (auto &x : {"CFFIXED_USER_HOME=" + mine, "HOME=" + mine, "TMPDIR=" + mine + "/tmp"}) { text += x + '\0'; ec++; }
+    // OpenGL draws a window's picture with its first row below, and has the GPU store it the other way round. The driver has no word for that, so the picture would be upside down; with this OpenGL turns it itself, by the viewport
+    text += "AGX_GL_VIEWPORT_INVERT_CONFIG=UPPER_LEFT"; text += '\0'; ec++;
     if (getenv("IOSRUN_SYSLOG")) { text += std::string("OS_ACTIVITY_DT_MODE=YES") + char(0); ec++; }
     if (g_trace) { std::string s; for (u64 *a = (u64 *)argv; a && *a; a++) s += std::string(" ") + gs(*a); logf("  spawn %s:%s (flags %x)", path, s.c_str(), fl); }
     std::vector<Step> steps; std::vector<int> temp;

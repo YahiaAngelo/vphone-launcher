@@ -19,11 +19,13 @@ if [ ! -e third/boost/usr/include/boost/version.hpp ]; then mkdir -p third/boost
     else say "Fetching boost's headers"; curl -fsSL --retry 3 -o third/boost.tgz https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.gz; echo "c4a3b310ddd2472416e091067166b0713be97c63f38c212c484ada022fd296ce *third/boost.tgz" | sha256sum -c --quiet -; tar xzf third/boost.tgz -C third/boost/usr/include --strip-components=1 boost_1_92_0/boost; rm third/boost.tgz; fi; fi
 # the GPU library, and metal2vulkan in the folder beside it
 take third/reims-vgpu https://github.com/YahiaAngelo/reims-vgpu.git 7d9718ab261e405991b828ff91b943183960f4c1; take third/metal2vulkan https://github.com/YahiaAngelo/metal2vulkan.git 2d97c7519965e9dd945595bd9291d570d4903b6d
+G="$(git -C third/reims-vgpu rev-parse HEAD) $(sha256sum < reims-vgpu.patch | cut -c1-64)"; if [ "$(cat third/reims-vgpu/.git/patched 2>/dev/null)" != "$G" ]; then       # reims-vgpu.patch is ours, as with dynarmic
+    git -C third/reims-vgpu diff > build/reims-vgpu-before.patch; git -C third/reims-vgpu checkout -q -f HEAD -- .; git -C third/reims-vgpu apply ../../reims-vgpu.patch; echo "$G" > third/reims-vgpu/.git/patched; fi
 say "The engine"; [ -e build/build.ninja ] || cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release . > build/cmake.out || { tail -20 build/cmake.out; exit 1; }
 ninja -C build -j"$J" iosrun; tools/view/build.sh
 say "The app"; app/build.sh
-if [ ! -e build/lib/libreims_vgpu_c.so ] || [ "$(cat build/lib/made-from 2>/dev/null)" != "$(git -C third/reims-vgpu rev-parse HEAD)" ]; then say "The GPU library (some minutes)"
-    (cd third/reims-vgpu && cargo build --release -j "$J" -p reims-vgpu-c); strip -o build/lib/new.so "${CARGO_TARGET_DIR:-third/reims-vgpu/target}/release/libreims_vgpu_c.so"; mv build/lib/new.so build/lib/libreims_vgpu_c.so; git -C third/reims-vgpu rev-parse HEAD > build/lib/made-from; fi
+if [ ! -e build/lib/libreims_vgpu_c.so ] || [ "$(cat build/lib/made-from 2>/dev/null)" != "$G" ]; then say "The GPU library (some minutes)"
+    (cd third/reims-vgpu && cargo build --release -j "$J" -p reims-vgpu-c); strip -o build/lib/new.so "${CARGO_TARGET_DIR:-third/reims-vgpu/target}/release/libreims_vgpu_c.so"; mv build/lib/new.so build/lib/libreims_vgpu_c.so; echo "$G" > build/lib/made-from; fi
 ln -sfn libreims_vgpu_c.so build/lib/libreims_vgpu.so
 say "The readers of Apple's images"
 # lzfse comes with apfs-fuse, whose reader of Apple's disks is a program of its own (GPL 2)

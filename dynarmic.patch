@@ -1,5 +1,17 @@
+diff --git i/src/dynarmic/backend/x64/a64_emit_x64.cpp w/src/dynarmic/backend/x64/a64_emit_x64.cpp
+index 7a8cdcd..08dbbbf 100644
+--- i/src/dynarmic/backend/x64/a64_emit_x64.cpp
++++ w/src/dynarmic/backend/x64/a64_emit_x64.cpp
+@@ -121,6 +121,7 @@ A64EmitX64::FastDispatchStorage::~FastDispatchStorage() {
+ A64EmitX64::A64EmitX64(BlockOfCode& code, A64::UserConfig conf, A64::Jit* jit_interface)
+         : EmitX64(code), conf(conf), jit_interface{jit_interface} {
+     atomic_patch_sites = conf.shared_translations;
++    fastmem_patch_info.keep_guest = conf.fault_pcs;
+     GenMemory128Accessors();
+     GenFastmemFallbacks();
+     GenFoldedFixups();
 diff --git i/src/dynarmic/backend/x64/a64_emit_x64.h w/src/dynarmic/backend/x64/a64_emit_x64.h
-index 28f4925..38b2d75 100644
+index 28f4925..f399beb 100644
 --- i/src/dynarmic/backend/x64/a64_emit_x64.h
 +++ w/src/dynarmic/backend/x64/a64_emit_x64.h
 @@ -5,6 +5,9 @@
@@ -83,6 +95,14 @@ index 28f4925..38b2d75 100644
      FallbackMap read_fallbacks;
      FallbackMap write_fallbacks;
      FallbackMap exclusive_write_fallbacks;
+@@ -294,6 +359,7 @@ protected:
+ public:
+     /// x86Sim: the location descriptor of the block (dynamic or static image) whose code contains host address rip.
+     std::optional<u64> BlockContaining(u64 rip);
++    const auto& FaultLocations() const { return fastmem_patch_info.guest; }
+     u64* shared_invalidate_gen = nullptr;  // SharedCode::invalidate_gen (bumped when a block is retranslated checked)
+ protected:
+     std::vector<FastmemTable::StaticEntry> static_fm_own;  // static fastmem sites when the index file is not mapped
 diff --git i/src/dynarmic/backend/x64/a64_emit_x64_memory.cpp w/src/dynarmic/backend/x64/a64_emit_x64_memory.cpp
 index 0cd5d94..d465cfd 100644
 --- i/src/dynarmic/backend/x64/a64_emit_x64_memory.cpp
@@ -142,7 +162,7 @@ index 0cd5d94..d465cfd 100644
                  }
              }
 diff --git i/src/dynarmic/backend/x64/a64_interface.cpp w/src/dynarmic/backend/x64/a64_interface.cpp
-index 0d8c2b6..82c78f5 100644
+index 0d8c2b6..06aaea7 100644
 --- i/src/dynarmic/backend/x64/a64_interface.cpp
 +++ w/src/dynarmic/backend/x64/a64_interface.cpp
 @@ -129,6 +129,7 @@ struct Jit::SharedCode final {
@@ -153,7 +173,27 @@ index 0d8c2b6..82c78f5 100644
      // Bumped under mutex() on every shared Invalidate/Clear so a thread that translated IR
      // without the lock can detect a concurrent invalidation and discard that IR.
      u64 invalidate_gen = 0;
-@@ -582,25 +583,49 @@ public:
+@@ -440,6 +441,19 @@ public:
+         jit_state.pc = value;
+     }
+ 
++    std::optional<u64> GuestAccessAtHostAddress(u64 rip) {
++        std::unique_lock lock{emitter.shared_mutex, std::defer_lock};
++        if (conf.shared_translations) {
++            lock.lock();
++        }
++        const auto& guest = emitter.FaultLocations();
++        const auto it = guest.find(rip);
++        if (it == guest.end()) {
++            return std::nullopt;
++        }
++        return A64::LocationDescriptor{IR::LocationDescriptor{it->second}}.PC();
++    }
++
+     std::optional<u64> GuestBlockAtHostAddress(u64 rip) {
+         std::unique_lock lock{emitter.shared_mutex, std::defer_lock};
+         if (conf.shared_translations) {
+@@ -582,25 +596,49 @@ public:
          if (pretranslating || l.SingleStepping() || l.PC() == conf.inline_objc_msgsend || emitter.InStaticImage(loc)) {
              return false;  // (an AOT image block not registered yet: GetBlock's locked path registers it)
          }
@@ -216,7 +256,7 @@ index 0d8c2b6..82c78f5 100644
      CodePtr InterpStub() {
          CodePtr stub = shared->interp_stub.load(std::memory_order_acquire);
          if (!stub) {
-@@ -643,7 +668,7 @@ public:
+@@ -643,7 +681,7 @@ public:
              insns_run = insns_run + n;
              const IR::LocationDescriptor next = GetCurrentLocation();
              if (r == InterpStop::Unsupported) {
@@ -225,7 +265,7 @@ index 0d8c2b6..82c78f5 100644
                  __atomic_fetch_add(&shared->stats.interp_unsupported, 1, __ATOMIC_RELAXED);
                  break;
              }
-@@ -654,8 +679,6 @@ public:
+@@ -654,8 +692,6 @@ public:
          __atomic_fetch_add(&shared->stats.interp_blocks, blocks_run, __ATOMIC_RELAXED);
          __atomic_fetch_add(&shared->stats.interp_insns, insns_run, __ATOMIC_RELAXED);
      }
@@ -234,6 +274,17 @@ index 0d8c2b6..82c78f5 100644
      sigjmp_buf* interp_leave = nullptr;  // x86Sim: set while InterpretBlock runs on this Jit's innermost Run
      bool InInterpreter() const {
          return interp_leave != nullptr;
+@@ -1168,6 +1204,10 @@ void Jit::SetPC(u64 value) {
+     impl->SetPC(value);
+ }
+ 
++std::optional<std::uint64_t> Jit::GuestAccessAtHostAddress(std::uint64_t rip) {
++    return impl->GuestAccessAtHostAddress(rip);
++}
++
+ std::optional<std::uint64_t> Jit::GuestBlockAtHostAddress(std::uint64_t rip) {
+     return impl->GuestBlockAtHostAddress(rip);
+ }
 diff --git i/src/dynarmic/backend/x64/emit_x64.cpp w/src/dynarmic/backend/x64/emit_x64.cpp
 index c334b77..8c08ed1 100644
 --- i/src/dynarmic/backend/x64/emit_x64.cpp
@@ -293,7 +344,7 @@ index 9d09e28..3c5240b 100644
  
          return;
 diff --git i/src/dynarmic/backend/x64/emit_x64_memory.cpp.inc w/src/dynarmic/backend/x64/emit_x64_memory.cpp.inc
-index 617a9a0..4e623b5 100644
+index 617a9a0..6a2ac44 100644
 --- i/src/dynarmic/backend/x64/emit_x64_memory.cpp.inc
 +++ w/src/dynarmic/backend/x64/emit_x64_memory.cpp.inc
 @@ -121,7 +121,7 @@ void AxxEmitX64::EmitMemoryRead(AxxEmitContext& ctx, IR::Inst* inst) {
@@ -305,7 +356,23 @@ index 617a9a0..4e623b5 100644
  
      SharedLabel abort = GenSharedLabel(), end = GenSharedLabel();
      bool end_bound = false;
-@@ -232,7 +232,7 @@ void AxxEmitX64::EmitMemoryWrite(AxxEmitContext& ctx, IR::Inst* inst) {
+@@ -139,6 +139,7 @@ void AxxEmitX64::EmitMemoryRead(AxxEmitContext& ctx, IR::Inst* inst) {
+             code.L(*end);
+             end_bound = true;
+             const u64 loc = mcl::bit_cast<u64>(location);
++            fastmem_patch_info.NoteGuest(loc, inst->GetArg(0).GetU64());
+             fastmem_patch_info.emplace(loc, FastmemPatchInfo{
+                 mcl::bit_cast<u64>(code.getCurr()),
+                 mcl::bit_cast<u64>(wrapped_fn),
+@@ -151,6 +152,7 @@ void AxxEmitX64::EmitMemoryRead(AxxEmitContext& ctx, IR::Inst* inst) {
+             code.call(wrapped_fn);
+ 
+             const u64 loc = mcl::bit_cast<u64>(location);
++            fastmem_patch_info.NoteGuest(loc, inst->GetArg(0).GetU64());
+             fastmem_patch_info.emplace(loc, FastmemPatchInfo{
+                 mcl::bit_cast<u64>(code.getCurr()),
+                 mcl::bit_cast<u64>(wrapped_fn),
+@@ -232,7 +234,7 @@ void AxxEmitX64::EmitMemoryWrite(AxxEmitContext& ctx, IR::Inst* inst) {
          disp = 0;
      }
  
@@ -314,7 +381,23 @@ index 617a9a0..4e623b5 100644
  
      SharedLabel abort = GenSharedLabel(), end = GenSharedLabel();
      bool end_bound = false;
-@@ -428,7 +428,7 @@ void AxxEmitX64::EmitExclusiveReadMemoryInline(AxxEmitContext& ctx, IR::Inst* in
+@@ -250,6 +252,7 @@ void AxxEmitX64::EmitMemoryWrite(AxxEmitContext& ctx, IR::Inst* inst) {
+             code.L(*end);
+             end_bound = true;
+             const u64 loc = mcl::bit_cast<u64>(location);
++            fastmem_patch_info.NoteGuest(loc, inst->GetArg(0).GetU64());
+             fastmem_patch_info.emplace(loc, FastmemPatchInfo{
+                 mcl::bit_cast<u64>(code.getCurr()),
+                 mcl::bit_cast<u64>(wrapped_fn),
+@@ -262,6 +265,7 @@ void AxxEmitX64::EmitMemoryWrite(AxxEmitContext& ctx, IR::Inst* inst) {
+             code.call(wrapped_fn);
+ 
+             const u64 loc = mcl::bit_cast<u64>(location);
++            fastmem_patch_info.NoteGuest(loc, inst->GetArg(0).GetU64());
+             fastmem_patch_info.emplace(loc, FastmemPatchInfo{
+                 mcl::bit_cast<u64>(code.getCurr()),
+                 mcl::bit_cast<u64>(wrapped_fn),
+@@ -428,7 +432,7 @@ void AxxEmitX64::EmitExclusiveReadMemoryInline(AxxEmitContext& ctx, IR::Inst* in
      const Xbyak::Reg64 tmp = ctx.reg_alloc.ScratchGpr();
      const Xbyak::Reg64 tmp2 = ctx.reg_alloc.ScratchGpr();
  
@@ -323,7 +406,15 @@ index 617a9a0..4e623b5 100644
  
      EmitExclusiveLock(code, conf, tmp, tmp2.cvt32());
  
-@@ -508,7 +508,7 @@ void AxxEmitX64::EmitExclusiveWriteMemoryInline(AxxEmitContext& ctx, IR::Inst* i
+@@ -446,6 +450,7 @@ void AxxEmitX64::EmitExclusiveReadMemoryInline(AxxEmitContext& ctx, IR::Inst* in
+         const auto location = EmitReadMemoryMov<bitsize>(code, value_idx, src_ptr, ordered);
+ 
+         const u64 loc = mcl::bit_cast<u64>(location);
++        fastmem_patch_info.NoteGuest(loc, inst->GetArg(0).GetU64());
+         fastmem_patch_info.emplace(loc, FastmemPatchInfo{
+             mcl::bit_cast<u64>(code.getCurr()),
+             mcl::bit_cast<u64>(wrapped_fn),
+@@ -508,7 +513,7 @@ void AxxEmitX64::EmitExclusiveWriteMemoryInline(AxxEmitContext& ctx, IR::Inst* i
      const Xbyak::Reg32 status = ctx.reg_alloc.ScratchGpr().cvt32();
      const Xbyak::Reg64 tmp = ctx.reg_alloc.ScratchGpr();
  
@@ -332,6 +423,79 @@ index 617a9a0..4e623b5 100644
  
      EmitExclusiveLock(code, conf, tmp, eax);
  
+@@ -584,6 +589,7 @@ void AxxEmitX64::EmitExclusiveWriteMemoryInline(AxxEmitContext& ctx, IR::Inst* i
+             code.call(wrapped_fn);
+ 
+             const u64 loc = mcl::bit_cast<u64>(location);
++            fastmem_patch_info.NoteGuest(loc, inst->GetArg(0).GetU64());
+             fastmem_patch_info.emplace(loc, FastmemPatchInfo{
+                 mcl::bit_cast<u64>(code.getCurr()),
+                 mcl::bit_cast<u64>(wrapped_fn),
+diff --git i/src/dynarmic/backend/x64/fastmem_table.h w/src/dynarmic/backend/x64/fastmem_table.h
+index a3a1cd4..c7f9fa0 100644
+--- i/src/dynarmic/backend/x64/fastmem_table.h
++++ w/src/dynarmic/backend/x64/fastmem_table.h
+@@ -24,6 +24,15 @@ struct FastmemPatchInfo {
+ 
+ class FastmemTable {
+ public:
++    // Ours: with UserConfig::fault_pcs, which guest instruction the access at a host address is (its location).
++    bool keep_guest = false;
++    tsl::robin_map<u64, u64> guest;
++    void NoteGuest(u64 fault, u64 location) {
++        if (keep_guest) {
++            guest.insert_or_assign(fault, location);
++        }
++    }
++
+     void emplace(u64 fault, FastmemPatchInfo info) {
+         if (entries.empty() && overflow.empty()) {
+             base = fault > 0x80000000u ? fault - 0x80000000u : 0;  // +-2 GB around the code cache
+@@ -109,6 +118,7 @@ public:
+     }
+ 
+     void clear() {
++        guest.clear();
+         entries.clear();
+         entries.shrink_to_fit();
+         overflow.clear();
+@@ -119,6 +129,7 @@ public:
+ 
+     // x86sim-retail: the live-translated blocks' entries go, their memory with them; the static image's stay.
+     void ClearDynamic() {
++        guest.clear();
+         std::vector<Entry, MetaAlloc<Entry, kMetaFastmem>>{}.swap(entries);
+         decltype(overflow){}.swap(overflow);
+         sorted = 0;
+diff --git i/src/dynarmic/interface/A64/a64.h w/src/dynarmic/interface/A64/a64.h
+index e66ca49..8f665a2 100644
+--- i/src/dynarmic/interface/A64/a64.h
++++ w/src/dynarmic/interface/A64/a64.h
+@@ -227,6 +227,9 @@ public:
+     /// x86Sim: guest signals for faults in translated code (libarm64jit signals.cpp). The guest PC of the block whose
+     /// code contains host address `rip` (nullopt: not in a block, e.g. a prelude helper). Takes the shared lock.
+     std::optional<std::uint64_t> GuestBlockAtHostAddress(std::uint64_t rip);
++    /// Ours: the guest instruction whose load or store is at host address `rip` (needs UserConfig::fault_pcs). The JIT
++    /// state holds the registers as they are before it, but for the pinned ones.
++    std::optional<std::uint64_t> GuestAccessAtHostAddress(std::uint64_t rip);
+     /// Pinned guest registers (UserConfig::pinned_regs) live in host r12/r13/r14/rbp inside translated code:
+     /// host = {r12, r13, r14, rbp} of an interrupted block, into the JIT state / from it.
+     void LoadPinnedFromHost(const std::uint64_t host[4]);
+diff --git i/src/dynarmic/interface/A64/config.h w/src/dynarmic/interface/A64/config.h
+index 599812e..0238dfa 100644
+--- i/src/dynarmic/interface/A64/config.h
++++ w/src/dynarmic/interface/A64/config.h
+@@ -300,6 +300,10 @@ struct UserConfig {
+     /// out-of-line stub, no r13 base (r13 becomes an allocatable register). Ignored when silently_mirror_fastmem.
+     bool fastmem_unchecked = false;
+ 
++    /// Ours: remember which guest instruction each fastmem access belongs to (Jit::GuestAccessAtHostAddress), for
++    /// programs that go on after a fault (.NET's null references).
++    bool fault_pcs = false;
++
+     /// Determines if we should use the above fastmem_pointer for exclusive reads and
+     /// writes. On x64, dynarmic currently relies on x64 cmpxchg semantics which may not
+     /// provide fully accurate emulation.
 diff --git i/tests/A64/a64.cpp w/tests/A64/a64.cpp
 index f0e77d9..4c7339d 100644
 --- i/tests/A64/a64.cpp

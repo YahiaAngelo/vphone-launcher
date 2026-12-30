@@ -85,6 +85,8 @@ static void load() {
         cut(l); if (l[0] == 'E') { Node n; n.id = strtoull(string(c[1]).c_str(), nullptr, 10); n.cls = c[2]; n.name = c[3]; n.loc = c[4]; n.state = strtoull(string(c[5]).c_str(), nullptr, 10); byid[n.id] = nodes.size(); nodes.push_back(std::move(n)); ups.emplace_back(); }
         else if (l[0] == 'P') ups.back().emplace_back(c[1], strtoull(string(c[2]).c_str(), nullptr, 10)); else if (l[0] == 'N') nodes.back().names.at(c[1]) = {c[2], c[3]}; else if (l[0] == 'C') dv->cls[c[1]] = {c[2], c[3]}; p = e + 1; }
     for (size_t i = 0; i < ups.size(); i++) for (auto &[pl, id] : ups[i]) if (auto k = byid.find(id); k != byid.end()) { nodes[i].up.at(pl).push_back(k->second); nodes[k->second].down.at(pl).push_back(i); }
+    // OpenGL asks the GPU for its driver: iOS's own that draws with Metal. Here and not in firmware's list, for the systems that are set up already
+    for (Node &n : nodes) if (n.cls == "AppleParavirtGPU" && n.raw.find("IOGLESBundleName") == n.raw.npos) { string t(n.raw); if (!t.empty() && t.back() != '\n') t += '\n'; for (const char *k : {"IOGLESBundleName", "IOGLESMetalBundleName"}) t += string("V\t") + k + "\t37\t<string>AppleMetalGLRenderer</string>\n"; char *q = (char *)sh_alloc(t.size()); if (!q) break; memcpy(q, t.data(), t.size()); n.raw = string_view(q, t.size()); }
     __atomic_store_n(&SH->devices, dv, __ATOMIC_RELEASE);
 }
 // A node's properties stay text in the mapped file until they are asked for: all of them (props) or one (prop), so that a search does not unpack the whole list in every program.

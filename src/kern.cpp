@@ -310,6 +310,7 @@ void bsd_call(Thread &t, int nr) {
     // while every program that logs waits for logd. So: start the writing. A file that is no plain one gives an error of its own here, and that is no failure.
     case 95: case 408: case 187: if (fcntl(a0, F_GETFD) < 0) e = 9; else { sync_file_range(a0, 0, 0, SYNC_FILE_RANGE_WRITE); r = 0; } break;
     case 128: sys(rename(host_path(gs(a0), false).c_str(), host_path(gs(a1), false).c_str())); break; case 465: sys(rename(at_path(a0, gs(a1), false).c_str(), at_path(a2, gs(a3), false).c_str())); break;
+    case 132: { std::string p = host_path(gs(a0)); sys(make(p, true, [&] { return mkfifo(p.c_str(), a1 | 0600); })); break; } case 553: { std::string p = at_path(a0, gs(a1)); sys(make(p, true, [&] { return mkfifo(p.c_str(), a2 | 0600); })); break; }       // pipes with a name: Realm, the database of many apps, needs them
     case 136: { std::string p = host_path(gs(a0)); sys(make(p, true, [&] { return mkdir(p.c_str(), a1 | 0700); })); break; } case 137: sys(rmdir(host_path(gs(a0), false).c_str())); break; case 475: { std::string p = at_path(a0, gs(a1)); sys(make(p, true, [&] { return mkdir(p.c_str(), a2 | 0700); })); break; }
     case 200: own_file(host_path(gs(a0))); sys(truncate(host_path(gs(a0)).c_str(), a1)); break; case 201: sys(ftruncate(a0, a1)); break;
     case 338: case 188: dostat(AT_FDCWD, host_path(gs(a0)).c_str(), a1, 0); if (g_trace) logf("  stat %s -> %d", gs(a0), e); break;

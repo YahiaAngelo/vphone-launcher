@@ -30,13 +30,13 @@ def unpack(to, images, parts):
         u = subprocess.Popen([BIN + '/unpack.exe', to], stdin=a.stdout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=HIDDEN); a.stdout.close(); said = []
         t = threading.Thread(target=lambda: said.append(a.stderr.read())); t.start(); o = u.communicate()[0]; t.join()
         if a.wait() or u.returncode: bad.append((said[0] + o).decode(errors='replace').strip()[-600:])
-    bad = []; free = shutil.disk_usage(to).free; last = time.time()
+    bad = []; free = shutil.disk_usage(to).free; last = time.monotonic()
     for i in images:
         for turn in (range(parts), [f'end{p}' for p in range(parts)]):                                     # rights and times of folders when all is in them
             t = [threading.Thread(target=one, args=(i, p)) for p in turn]; [x.start() for x in t]
             while any(x.is_alive() for x in t):
                 time.sleep(.2)
-                if time.time() - last > (1 if sys.stdout.isatty() else 5): last = time.time(); print(f'{chr(13) if sys.stdout.isatty() else ""}  about {max(0, free - shutil.disk_usage(to).free) / 1e9:.1f} GB', end='' if sys.stdout.isatty() else '\n', flush=True)
+                if time.monotonic() - last > (1 if sys.stdout.isatty() else 5): last = time.monotonic(); print(f'{chr(13) if sys.stdout.isatty() else ""}  about {max(0, free - shutil.disk_usage(to).free) / 1e9:.1f} GB', end='' if sys.stdout.isatty() else '\n', flush=True)
             if bad: die('the system could not be copied whole: ' + bad[0])
     if sys.stdout.isatty(): print()
 def unlock(name, where, folder): return (where, key(BIN + '/apple.exe', name, where, f'{folder}/{name}.pem') if '.aea' in where or '@' in where else '-')

@@ -1,0 +1,183 @@
+diff --git a/crates/reims-vgpu-core/src/deserializer/render.rs b/crates/reims-vgpu-core/src/deserializer/render.rs
+index 1c1a469..b9660ad 100644
+--- a/crates/reims-vgpu-core/src/deserializer/render.rs
++++ b/crates/reims-vgpu-core/src/deserializer/render.rs
+@@ -200,6 +200,10 @@ pub struct RenderDecoder<P: Platform> {
+     /// without a device) and kept to its end: each record would read them again otherwise,
+     /// which on the Metal platform is a send and a lock.
+     caps: OnceCell<Option<Arc<DeviceCaps>>>,
++    /// The pass is OpenGL's, as its restart index says, and the viewport it set before that was
++    /// known.
++    opengl: bool,
++    viewport: Option<crate::platform::types::MtlViewport>,
+ }
+ 
+ impl<P: Platform> RenderDecoder<P> {
+@@ -215,6 +219,8 @@ impl<P: Platform> RenderDecoder<P> {
+             pipeline: None,
+             max_color_attachment_index: 0,
+             caps: OnceCell::new(),
++            opengl: false,
++            viewport: None,
+         }
+     }
+ 
+@@ -259,6 +265,7 @@ impl<P: Platform> RenderDecoder<P> {
+                 keep_forever(open, Kept::MetalNumbering);
+             }
+             self.encoder = encoder;
++            (self.opengl, self.viewport) = (false, None);
+         }
+         if self.encoder.is_none() {
+             crate::raise!(RaiseKind::NoEncoder, "no render encoder");
+diff --git a/crates/reims-vgpu-core/src/deserializer/render/draw.rs b/crates/reims-vgpu-core/src/deserializer/render/draw.rs
+index bda10a9..0121d46 100644
+--- a/crates/reims-vgpu-core/src/deserializer/render/draw.rs
++++ b/crates/reims-vgpu-core/src/deserializer/render/draw.rs
+@@ -712,6 +712,8 @@ pub(super) mod test_support {
+                 pipeline: None,
+                 max_color_attachment_index: 0,
+                 caps: std::cell::OnceCell::new(),
++                opengl: false,
++                viewport: None,
+             };
+             p.call_log().clear();
+             Rig {
+diff --git a/crates/reims-vgpu-core/src/deserializer/render/state.rs b/crates/reims-vgpu-core/src/deserializer/render/state.rs
+index 1ca05be..fe86619 100644
+--- a/crates/reims-vgpu-core/src/deserializer/render/state.rs
++++ b/crates/reims-vgpu-core/src/deserializer/render/state.rs
+@@ -728,18 +728,30 @@ impl<P: Platform> RenderDecoder<P> {
+     /// 0x82.
+     pub(super) fn set_viewport(&mut self, c: &mut Cursor) -> RaiseResult<()> {
+         let command: CmdSetViewport = c.read_or_raise(OnFault::Return)?;
++        let viewport = MtlViewport {
++            origin_x: command.origin_x,
++            origin_y: command.origin_y,
++            width: command.width,
++            height: command.height,
++            znear: command.znear,
++            zfar: command.zfar,
++        };
++        self.viewport = Some(viewport);
+         self.send(RenderCmd::SetViewport {
+-            viewport: MtlViewport {
+-                origin_x: command.origin_x,
+-                origin_y: command.origin_y,
+-                width: command.width,
+-                height: command.height,
+-                znear: command.znear,
+-                zfar: command.zfar,
+-            },
++            viewport: self.whole_depth(viewport),
+         })
+     }
+ 
++    /// OpenGL's depth goes from -1 to 1, so its driver's `znear` is where 0 lies, the middle.
++    /// Here its vertex functions give depths from 0 to 1 (vPhone Launcher's shader compiler sees
++    /// to it), which begin at the near end.
++    fn whole_depth(&self, mut viewport: MtlViewport) -> MtlViewport {
++        if self.opengl {
++            viewport.znear = 2.0 * viewport.znear - viewport.zfar;
++        }
++        viewport
++    }
++
+     /// 0x83.
+     pub(super) fn set_viewports(&mut self, c: &mut Cursor) -> RaiseResult<()> {
+         let command: CmdSetViewports = c.read_or_raise(OnFault::Return)?;
+@@ -875,18 +887,20 @@ impl<P: Platform> RenderDecoder<P> {
+         })
+     }
+ 
+-    /// 0x91. Bounded by `maxViewportCount`.
++    /// 0x91. The index is the one that ends a strip: OpenGL sends 0xffff_ffff.
+     pub(super) fn set_primitive_restart_index_enabled(
+         &mut self,
+         c: &mut Cursor,
+     ) -> RaiseResult<()> {
+         let command: CmdSetPrimitiveRestartEnabledIndex = c.read_or_raise(OnFault::Return)?;
+         let index = u64::from(command.index);
+-        if index >= self.device_limit(|c| c.limits.max_viewport_count) {
+-            crate::raise!(
+-                RaiseKind::ViewportIndex,
+-                format_args!("primitive restart index {index} is past the device's viewports")
+-            );
++        if command.index == u32::MAX && !self.opengl {
++            self.opengl = true;
++            if let Some(viewport) = self.viewport {
++                self.send(RenderCmd::SetViewport {
++                    viewport: self.whole_depth(viewport),
++                })?;
++            }
+         }
+         self.send(RenderCmd::SetPrimitiveRestartEnabled {
+             enabled: command.enabled != 0,
+@@ -1836,19 +1850,55 @@ mod tests {
+             "setPrimitiveRestartEnabled:index:",
+             vec![Arg::Bool(true), Arg::U64(1)],
+         );
+-        // Bounded by maxViewportCount.
+-        {
+-            let mut r = Rig::new();
+-            r.set_caps(|c| c.limits.max_viewport_count = 3);
+-            assert_raise(
+-                f(&mut r.dec, &mut cursor(&at(0, 3))),
+-                RaiseKind::ViewportIndex,
+-                "primitive restart index 3 is past the device's viewports",
+-            );
+-            assert!(r.sels().is_empty());
+-            f(&mut r.dec, &mut cursor(&at(0, 2))).unwrap();
+-            assert_eq!(r.encoder_calls()[0].1, vec![Arg::Bool(false), Arg::U64(2)]);
++        simple(
++            f,
++            &at(1, 0xffff_ffff),
++            "setPrimitiveRestartEnabled:index:",
++            vec![Arg::Bool(true), Arg::U64(0xffff_ffff)],
++        );
++    }
++
++    /// OpenGL's viewport begins at the middle of the depth: it is sent again from its near end
++    /// when the pass turns out to be OpenGL's, and so from then on.
++    #[test]
++    fn an_opengl_viewport_has_its_whole_depth() {
++        let mut r = Rig::new();
++        let set = rec(&CmdSetViewport {
++            origin_x: 0.0,
++            origin_y: 9.0,
++            width: 8.0,
++            height: -9.0,
++            znear: 0.5,
++            zfar: 1.0,
++        });
++        let sent = |znear| {
++            vec![Arg::val(&MtlViewport {
++                origin_x: 0.0,
++                origin_y: 9.0,
++                width: 8.0,
++                height: -9.0,
++                znear,
++                zfar: 1.0,
++            })]
+         };
++        let restart = rec(&CmdSetPrimitiveRestartEnabledIndex {
++            enabled: 1,
++            index: u32::MAX,
++        });
++        r.dec.set_viewport(&mut cursor(&set)).unwrap();
++        r.dec
++            .set_primitive_restart_index_enabled(&mut cursor(&restart))
++            .unwrap();
++        r.dec.set_viewport(&mut cursor(&set)).unwrap();
++        let depths: Vec<_> = r
++            .p
++            .call_log()
++            .calls()
++            .into_iter()
++            .filter(|c| c.sel == "setViewport:")
++            .map(|c| c.args)
++            .collect();
++        assert_eq!(depths, [sent(0.5), sent(0.0), sent(0.0)]);
+     }
+ 
+     #[test]

@@ -20,7 +20,7 @@ VIAddVersionKey ProductName "${NAME}"
 VIAddVersionKey FileDescription "${NAME} setup"
 VIAddVersionKey FileVersion "${VERSION}"
 VIAddVersionKey ProductVersion "${VERSION}"
-VIAddVersionKey LegalCopyright "GPL-3.0-or-later"
+VIAddVersionKey LegalCopyright "MIT"
 !define MUI_ICON "${FILES}\app\vphone.ico"
 !define MUI_UNICON "${FILES}\app\vphone.ico"
 !define MUI_ABORTWARNING

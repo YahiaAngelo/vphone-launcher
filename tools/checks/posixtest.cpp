@@ -1,4 +1,5 @@
 // Linux's file calls, as the engine uses them: on Windows it checks src/windows/posix, on Linux the test itself. posixtest FOLDER (empty, for its files). On Windows: -include posix.h -DIOSNATIVE.
+#include <setjmp.h>
 #include <atomic>
 #include <pthread.h>
 #include <arpa/inet.h>
@@ -39,6 +40,9 @@ static int g_bad; static int g_n;
 #define ERR(x, e) do { g_n++; errno = 0; if ((x) != -1 || errno != (e)) { g_bad++; printf("WRONG line %d: %s: errno %d, not %s\n", __LINE__, #x, errno, #e); } } while (0)
 using S = std::string; static S text(const char *p) { char b[4096]; const int f = open(p, O_RDONLY); if (f < 0) return "?"; const ssize_t n = read(f, b, sizeof b); close(f); return n < 0 ? "!" : S(b, n); }
 static bool put(const char *p, const S &t) { const int f = open(p, O_WRONLY | O_CREAT | O_TRUNC, 0644); const bool r = f >= 0 && write(f, t.data(), t.size()) == (ssize_t)t.size(); close(f); return r; }
+#ifdef IOSNATIVE
+void os_still(const char *folder); bool os_no_links(const char *path, bool last);                                             // src/os.h
+#endif
 static S target(const char *p) { char b[1024]; const ssize_t n = readlink(p, b, sizeof b); return n < 0 ? "?" : S(b, n); }
 static volatile int g_hit; static void on_segv(int, siginfo_t *, void *u) {        // as dynarmic does it: three words on the stack, and on at another place
     auto &g = ((ucontext_t *)u)->uc_mcontext.gregs; g_hit = g_hit + 1; for (int i = 3; i--;) { g[REG_RSP] -= 8; *(uint64_t *)g[REG_RSP] = 0x1111 * (i + 1); } g[REG_RIP] = g[REG_RBX]; }
@@ -92,6 +96,23 @@ int main(int argc, char **argv) {
     { std::set<S> n; if (DIR *d = opendir(".")) { while (dirent *e = readdir(d)) { n.insert(e->d_name); if (!strcmp(e->d_name, "e")) OK(e->d_type == DT_DIR); if (!strcmp(e->d_name, "b")) OK(e->d_type == DT_REG && stat("b", &s) == 0 && s.st_ino == e->d_ino); } closedir(d); } OK(n.count(".") && n.count("..") && n.count("a:b") && n.count("q?*") && n.count("dot.") && n.count("sp ") && n.count("back\\slash") && n.count("\xc3\xa9\xe2\x82\xac")); }
     f = open("e", O_RDONLY | O_DIRECTORY); OK(f >= 0); OK(fstatat(f, "x", &s, 0) == 0 && s.st_size == 1); g = openat(f, "x", O_RDONLY); OK(g >= 0); close(g); ERR(read(f, b, 9), EISDIR); OK(unlinkat(f, "x", 0) == 0); ERR(faccessat(f, "x", F_OK, 0), ENOENT); OK(fchdir(f) == 0 && getcwd(b, sizeof b) && S(b).size() > 2 && S(b).substr(S(b).size() - 2) == "/e"); OK(chdir("..") == 0); close(f);
     // links
+    // whether a link is on the way, asked at once for the whole path (mem.cpp): never "no" where there is one
+#ifdef IOSNATIVE
+    OK(mkdir("way", 0755) == 0 && mkdir("way/in", 0755) == 0); { const int x = open("way/in/f", O_CREAT | O_RDWR, 0644); OK(x >= 0); close(x); } OK(symlink("in", "way/to") == 0 && symlink("f", "way/in/lf") == 0 && symlink("none", "way/lost") == 0);
+    OK(os_no_links("way/in/f", true) && os_no_links("way/in", true) && os_no_links("way/in/new", true) && os_no_links("way/in/lf", false) && os_no_links("way/to", false));
+    OK(!os_no_links("way/to/f", true) && !os_no_links("way/to/f", false) && !os_no_links("way/to/new", true) && !os_no_links("way/to", true) && !os_no_links("way/in/lf", true) && !os_no_links("way/lost", true) && !os_no_links("way/lost/f", false) && !os_no_links("way/none/f", true));
+    { const int x = open("way/to/lf", O_RDONLY); OK(x >= 0); close(x); } OK(target("way/to/lf") == "f"); OK(unlink("way/in/lf") == 0 && unlink("way/in/f") == 0 && unlink("way/to") == 0 && unlink("way/lost") == 0 && rmdir("way/in") == 0 && rmdir("way") == 0);
+#endif
+#ifdef IOSNATIVE
+    // the folder that does not change: the same answers from memory as from Windows
+    { for (const char *d : {"still", "still/a", "still/a/b", "still/a.", "still/UP"}) OK(mkdir(d, 0755) == 0); for (const char *f : {"still/a/f", "still/a/b/x:y", "still/a./g", "still/UP/h"}) { const int x = open(f, O_CREAT | O_RDWR, 0600); OK(x >= 0 && write(x, f, 5) == 5); close(x); } OK(symlink("a", "still/to") == 0 && symlink("/none", "still/lost") == 0 && symlink("f", "still/a/lf") == 0);
+      const char *P[] = {"still", "still/a", "still/a/", "still/a/f", "still/a/f/no", "still/UP/h", "still/a/b/x:y", "still/a./g", "still/a/g", "still/to", "still/to/f", "still/to/b/x:y", "still/to/no", "still/to/no/no", "still/lost", "still/lost/x", "still/a/lf", "still/to/lf", "still/no", "still/no/no/no.lproj", "still/a//no/../f", "still/a/./b", "stillno", "still/a/b/x:z"};
+      auto ask = [&] { S o; for (const char *p : P) for (int how = 0; how < 6; how++) { struct stat q{}; char l[300]; long r; errno = 0; if (how == 0) r = stat(p, &q); else if (how == 1) r = lstat(p, &q); else if (how == 2) r = readlink(p, l, 300); else if (how == 3) { r = open(p, O_RDONLY); if (r >= 0) { close(r); r = 0; } } else if (how == 4) { r = open(p, O_RDONLY | O_NOFOLLOW | O_DIRECTORY); if (r >= 0) { close(r); r = 0; } } else r = access(p, R_OK);
+          o += S(p) + " " + std::to_string(how) + " " + std::to_string(r) + " " + std::to_string(r < 0 ? errno : 0) + " " + std::to_string(q.st_mode) + " " + std::to_string(q.st_size) + "\n"; } return o; };
+      const S before = ask(); os_still("still"); for (int i = 0; i < 2100; i++) stat("still/a/f", &s); ERR(stat("still/up/h", &s), ENOENT); ERR(open("still/a/F", O_RDONLY), ENOENT); /* upper and lower case differ there, as on an iPhone, whatever this folder does */ const S after = ask(); OK(before == after); if (before != after) printf("BEFORE\n%s\nAFTER\n%s", before.c_str(), after.c_str());
+      OK(os_no_links("still/a/f", true) && os_no_links("still/a/no", true) && os_no_links("still/no/no", true) && !os_no_links("still/to/f", true) && !os_no_links("still/to", true) && os_no_links("still/to", false)); os_still("elsewhere");
+      for (const char *f : {"still/a/lf", "still/to", "still/lost", "still/a/f", "still/a/b/x:y", "still/a./g", "still/UP/h"}) OK(unlink(f) == 0); for (const char *d : {"still/a/b", "still/a", "still/a.", "still/UP", "still"}) OK(rmdir(d) == 0); }
+#endif
     OK(symlink("b", "l") == 0); OK(target("l") == "b"); OK(text("l") == "again"); OK(lstat("l", &s) == 0 && S_ISLNK(s.st_mode) && s.st_size == 1); OK(stat("l", &s) == 0 && S_ISREG(s.st_mode)); ERR(open("l", O_RDONLY | O_NOFOLLOW), ELOOP); ERR(readlink("b", b, 9), EINVAL); OK(symlink("e", "le") == 0); put("e/w", "deep"); OK(text("le/w") == "deep"); OK(text("le/../b") == "again"); OK(symlink("nowhere/at all", "ln") == 0); ERR(stat("ln", &s), ENOENT); OK(target("ln") == "nowhere/at all"); OK(symlink("loop", "loop") == 0); ERR(stat("loop", &s), ELOOP);
     OK(rename("l", "l2") == 0 && target("l2") == "b"); OK(unlink("l2") == 0 && text("b") == "again"); OK(unlink("le") == 0 && text("e/w") == "deep"); f = open("b", O_RDONLY); { const S p = "/proc/self/fd/" + std::to_string(f), at = target(p.c_str()); OK(at.size() > 2 && at[0] == '/' && at.substr(at.size() - 2) == "/b"); OK(text(at.c_str()) == "again"); } close(f);
     // rights, times, attributes
@@ -150,5 +171,12 @@ int main(int argc, char **argv) {
     {   // signal 0 only asks whether a thread is there, and ends nothing
         std::atomic<int> tid{0}; std::atomic<bool> go{false}; std::thread p([&] { tid = (int)syscall(SYS_gettid); while (!go) usleep(500); }); while (!tid) usleep(500); OK(syscall(SYS_tgkill, getpid(), (int)tid, 0) == 0); OK(syscall(SYS_tgkill, getpid(), (int)syscall(SYS_gettid), 0) == 0);
         go = true; p.join(); usleep(20000); ERR((int)syscall(SYS_tgkill, getpid(), (int)tid, 0), ESRCH); }
+    {   // a pipe with a name
+        signal(SIGPIPE, SIG_IGN); struct stat s; char b[16]; OK(mkfifo("ff", 0600) == 0); ERR(mkfifo("ff", 0600), EEXIST); OK(stat("ff", &s) == 0 && S_ISFIFO(s.st_mode)); ERR(open("ff", O_WRONLY | O_NONBLOCK), ENXIO); const int a = open("ff", O_RDWR | O_NONBLOCK), w = open("ff", O_WRONLY | O_NONBLOCK); OK(a >= 0 && w >= 0); OK(fstat(a, &s) == 0 && S_ISFIFO(s.st_mode)); ERR(read(a, b, 16), EAGAIN);
+        const int ep = epoll_create1(0); epoll_event e{}, o; e.events = EPOLLIN; OK(epoll_ctl(ep, EPOLL_CTL_ADD, a, &e) == 0); OK(epoll_wait(ep, &o, 1, 0) == 0); std::thread t([&] { usleep(30000); OK(write(w, "abc", 3) == 3); }); OK(epoll_wait(ep, &o, 1, 3000) == 1); t.join(); int n = 0; OK(ioctl(a, FIONREAD, &n) == 0 && n == 3); OK(read(a, b, 2) == 2 && b[1] == 'b'); OK(epoll_wait(ep, &o, 1, 0) == 1); OK(read(a, b, 16) == 1); OK(epoll_wait(ep, &o, 1, 0) == 0); close(ep);
+        OK(write(w, "zz", 2) == 2); close(a); ERR(write(w, "x", 1), EPIPE); close(w); std::thread u([&] { const int q = open("ff", O_WRONLY); OK(q >= 0); usleep(20000); OK(write(q, "late", 4) == 4); close(q); }); const int r = open("ff", O_RDONLY); OK(r >= 0); OK(read(r, b, 16) == 4 && !memcmp(b, "late", 4)); u.join(); OK(read(r, b, 16) == 0); pollfd p{r, POLLIN, 0}; OK(poll(&p, 1, 0) == 1 && p.revents & POLLHUP); close(r); OK(unlink("ff") == 0); }
+    {   // a jump back out of a deeper function, into one with a large frame of its own
+        struct Deep { [[gnu::noinline]] static void down(sigjmp_buf &jb, int n) { volatile char fill[300]; fill[n] = 1; if (n) down(jb, n - 1); siglongjmp(jb, 7); } [[gnu::noinline]] static int in(long *p, double d) { sigjmp_buf jb; volatile int times = 0; volatile char big[500]; big[3] = 5; if (const int r = sigsetjmp(jb, 0)) return r == 7 && times == 1 && *p == 0x1234567 && d == 2.5 && big[3] == 5; times = times + 1; down(jb, 20); return 0; } };
+        long v = 0x1234567; for (int i = 0; i < 3; i++) OK(Deep::in(&v, 2.5) == 1); }
     halting(argv[0]); printf("%d of %d right%s\n", g_n - g_bad, g_n, g_bad ? "" : ": all right"); return g_bad != 0;
 }

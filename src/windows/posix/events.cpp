@@ -27,6 +27,29 @@ i64 pipe_io(File &f, void *p, size_t n, bool out) {
     size_t done = 0; while (done < n) { size_t k = std::min<size_t>(n - done, kPart); if (f.fl & O_NONBLOCK) { const i64 m = room(f.h); if (m < 0) { errno = EPIPE; return done ? (i64)done : -1; } if (!m || (n <= 4096 && m < (i64)n)) return done ? (i64)done : bad(EAGAIN); k = std::min<size_t>(k, m); } const i64 r = whole(f.h, (char *)p + done, (DWORD)k, true, e); if (r < 0) return done ? (i64)done : bad(gone(e) ? EPIPE : err_of(e)); done += r; } return done;
 }
 
+// ---- pipes with a name. The file is only a mark; who opens it shares memory and an event ("there is something") that are named after it. Whether anybody reads or writes is told by two more events, which exist as long as somebody holds them: Windows lets go of them also when a program dies.
+struct Ring { u32 at, n; u8 d[65536]; };
+static bool exists(const S &n) { const HANDLE h = OpenEventA(SYNCHRONIZE, FALSE, n.c_str()); if (h) CloseHandle(h); return h; }
+static Ring *ring_of(File &f) { Ring *r = f.ring; if (!r && f.h2) { r = (Ring *)MapViewOfFile(f.h2, FILE_MAP_ALL_ACCESS, 0, 0, 0); Ring *was = nullptr; if (r && !f.ring.compare_exchange_strong(was, r)) { UnmapViewOfFile(r); r = was; } } return r; }
+struct Alone { HANDLE m; Alone(File &f) : m(f.more[0]) { WaitForSingleObject(m, INFINITE); } ~Alone() { ReleaseMutex(m); } };
+FileP fifo_open(const S &p, const S &name, int fl) {
+    const S n = "Local\\iosrun-fifo-" + name; const int how = fl & 3; if (how == O_WRONLY && fl & O_NONBLOCK && !exists(n + "-r")) { errno = ENXIO; return nullptr; }
+    FileP f = file_new(File::FIFO, CreateEventA(nullptr, TRUE, FALSE, n.c_str()), fl, p); f->name = n; f->h2 = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(Ring), (n + "-b").c_str()); f->more.push_back(CreateMutexA(nullptr, FALSE, (n + "-m").c_str())); if (how != O_WRONLY) f->more.push_back(CreateEventA(nullptr, TRUE, FALSE, (n + "-r").c_str())); if (how != O_RDONLY) f->more.push_back(CreateEventA(nullptr, TRUE, FALSE, (n + "-w").c_str()));
+    if (!f->h || !f->more[0] || !ring_of(*f)) { errno = ENOMEM; return nullptr; } if (how != O_RDWR && !(fl & O_NONBLOCK)) while (!exists(n + (how ? "-r" : "-w"))) if (SleepEx(2, TRUE) == WAIT_IO_COMPLETION) { errno = EINTR; return nullptr; } f->shut = !(fl & O_NONBLOCK); return f;       // shut: somebody has written, so that his going is an end
+}
+u32 fifo_has(File &f) { Ring *r = ring_of(f); if (!r) return 0; Alone l(f); return r->n; }
+i64 fifo_io(File &f, void *p, size_t n, bool out) {
+    Ring *r = ring_of(f); if (!r) return bad(EIO); constexpr u32 z = sizeof r->d; size_t done = 0; for (;;) {
+        if (out && !exists(f.name + "-r")) return done ? (i64)done : bad(EPIPE);
+        { Alone l(f); if (!out && r->n) { const u32 k = (u32)std::min<size_t>(n, r->n), a = std::min(k, z - r->at); memcpy(p, r->d + r->at, a); memcpy((u8 *)p + a, r->d, k - a); r->at = (r->at + k) % z; r->n -= k; f.shut = true; if (!r->n) ResetEvent(f.h); return k; }
+          if (out && r->n < z && (n > 4096 || z - r->n >= n)) { const u32 to = (r->at + r->n) % z, k = (u32)std::min<size_t>(n - done, z - r->n), a = std::min(k, z - to); memcpy(r->d + to, (u8 *)p + done, a); memcpy(r->d, (u8 *)p + done + a, k - a); r->n += k; done += k; SetEvent(f.h); } }
+        if (out && done == n) return done; if (!out && !exists(f.name + "-w")) return 0; if (f.fl & O_NONBLOCK) return done ? (i64)done : bad(EAGAIN);
+        if ((out ? SleepEx(1, TRUE) : WaitForSingleObjectEx(f.h, 20, TRUE)) == WAIT_IO_COMPLETION) return done ? (i64)done : bad(EINTR); }
+}
+static short fifo_ready(File &f) {
+    const u32 k = fifo_has(f); short r = 0; const int how = f.fl & 3; if (how != O_WRONLY) { const bool w = how == O_RDWR || exists(f.name + "-w"); if (w) f.shut = true; r = k ? POLLIN : 0; if (!w && f.shut) r |= POLLHUP; } if (how != O_RDONLY) r |= how != O_RDWR && !exists(f.name + "-r") ? POLLERR | POLLOUT : sizeof(Ring::d) - k >= 4096 ? POLLOUT : 0; return r;
+}
+
 // ---- letters
 static u64 deposit(HANDLE h) { HANDLE d = nullptr; if (h && h != INVALID_HANDLE_VALUE) DuplicateHandle(GetCurrentProcess(), h, posix_root(), &d, 0, FALSE, DUPLICATE_SAME_ACCESS); return (u64)d; }
 static HANDLE collect(u64 h) { HANDLE d = INVALID_HANDLE_VALUE; DuplicateHandle(posix_root(), (HANDLE)h, GetCurrentProcess(), &d, 0, FALSE, DUPLICATE_SAME_ACCESS | DUPLICATE_CLOSE_SOURCE); return d; }
@@ -70,7 +93,7 @@ static int give_name(const S &p, struct sockaddr *a, socklen_t *n) { struct sock
 short posix_ready(File &f, short want) {
     if (f.kind == File::INET) return inet_ready(f, want); short r = 0; switch (f.kind) { case File::PIPE: if (f.fl & 3) { const i64 m = room(f.h); r = m < 0 ? POLLERR | POLLOUT : m >= 4096 ? POLLOUT : 0; } else { const i64 k = has(f.h); r = k > 0 ? POLLIN : k < 0 ? POLLHUP : 0; } break;
     case File::SOCK: if (f.h == INVALID_HANDLE_VALUE) { std::lock_guard l(f.in); r = f.more.empty() ? f.type == SOCK_STREAM ? POLLOUT | POLLHUP : POLLOUT : (box_ready(f) ? POLLIN : 0) | POLLOUT; break; } if (want & (POLLIN | POLLRDHUP)) { std::unique_lock l(f.in, std::try_to_lock); if (l) { const i64 k = f.left ? 1 : f.eof ? -2 : has(f.h); r |= k > 0 ? POLLIN : k == -1 ? POLLIN | POLLRDHUP | POLLHUP : k == -2 ? POLLIN | POLLRDHUP : 0; } } if (want & POLLOUT) { const i64 m = room(f.h); if (m < 0 || m > (i64)sizeof(Head) + 4096) r |= POLLOUT; } if (room(f.h) < 0 && has(f.h) < 0) r |= POLLHUP; break;
-    case File::LISTEN: { std::lock_guard l(f.in); r = box_ready(f) ? POLLIN : 0; break; } case File::EVENT: r = f.count ? POLLIN | POLLOUT : POLLOUT; break; case File::CONSOLE: r = f.fl & 3 ? POLLOUT : 0; break; case File::PROCESS: r = posix_ended(f) ? POLLIN : 0; break; default: r = POLLIN | POLLOUT; }
+    case File::LISTEN: { std::lock_guard l(f.in); r = box_ready(f) ? POLLIN : 0; break; } case File::EVENT: r = f.count ? POLLIN | POLLOUT : POLLOUT; break; case File::CONSOLE: r = f.fl & 3 ? POLLOUT : 0; break; case File::PROCESS: r = posix_ended(f) ? POLLIN : 0; break; case File::FIFO: r = fifo_ready(f); break; default: r = POLLIN | POLLOUT; }
     return r & (want | POLLHUP | POLLERR);
 }
 
@@ -82,7 +105,8 @@ static void quiet(Watch &w) { if (w.wait) { UnregisterWaitEx(w.wait, INVALID_HAN
 static int listen_for(Watch &w, HANDLE wake) {                                               // after how many ms to look again all the same, since Windows has nothing to ring with; 0: not needed
     if (w.wait) { UnregisterWaitEx(w.wait, INVALID_HANDLE_VALUE); w.wait = nullptr; } File &f = *w.f; HANDLE on = nullptr; const bool in = w.ev & (EPOLLIN | EPOLLRDHUP);
     if (f.kind == File::INET) { int ms; on = inet_bell(f, w.ev & EPOLLOUT, ms); return RegisterWaitForSingleObject(&w.wait, on, ring, wake, INFINITE, WT_EXECUTEONLYONCE) ? ms : 5; }
-    if (f.kind == File::EVENT || f.kind == File::PROCESS) on = f.h; else if (f.kind == File::LISTEN || (f.kind == File::SOCK && f.h == INVALID_HANDLE_VALUE && f.h2)) on = f.h2;
+    if (f.kind == File::FIFO && !(f.fl & 3)) return RegisterWaitForSingleObject(&w.wait, f.h, ring, wake, INFINITE, WT_EXECUTEONLYONCE) ? 20 : 5;      // nothing rings when the last writer goes
+    if (f.kind == File::EVENT || f.kind == File::PROCESS || f.kind == File::FIFO) on = f.h; else if (f.kind == File::LISTEN || (f.kind == File::SOCK && f.h == INVALID_HANDLE_VALUE && f.h2)) on = f.h2;
     else if ((f.kind == File::PIPE && !(f.fl & 3)) || (f.kind == File::SOCK && in && f.h != INVALID_HANDLE_VALUE && !f.eof)) { if (!w.bell) w.bell = CreateEventW(nullptr, TRUE, FALSE, nullptr); if (w.reading && WaitForSingleObject(w.bell, 0) == WAIT_OBJECT_0) w.reading = false; if (!w.reading) { ResetEvent(w.bell); w.o = {}; w.o.hEvent = w.bell; static char c; DWORD k; if (ReadFile(f.h, &c, 0, &k, &w.o) || GetLastError() != ERROR_IO_PENDING) return 5; w.reading = true; } on = w.bell; }
     if (!on) return 5; const bool ok = RegisterWaitForSingleObject(&w.wait, on, ring, wake, INFINITE, WT_EXECUTEONLYONCE); return ok && !(w.ev & EPOLLOUT && f.kind != File::EVENT) ? 0 : 5;
 }

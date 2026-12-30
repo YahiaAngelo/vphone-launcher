@@ -98,5 +98,7 @@ bool os_sound_open(int rate) { if (const char *d = getenv("IOSRUN_RUNTIME_DIR"))
 bool os_sound_write(const float *b, uint32_t n) { while (g_pcm && n) { const long k = alsa().writei(g_pcm, b, n); if (k < 0) { if (alsa().recover(g_pcm, (int)k, 1) < 0) return false; } else b += k * 2, n -= k; } return g_pcm; }
 void os_sound_close() { if (g_pcm) alsa().close(g_pcm); g_pcm = nullptr; }
 void os_urgent(int, bool) {}
+void os_still(const char *) {}
+bool os_no_links(const char *, bool) { return false; }                                  // looking at each folder is cheap here
 bool os_fast_cores() { return false; }                                                   // gpuhost.cpp
 #endif

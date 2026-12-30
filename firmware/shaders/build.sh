@@ -8,7 +8,7 @@ targets: [ arm64-ios ]
 install-name: '/usr/lib/libSystem.B.dylib'
 exports:
   - targets: [ arm64-ios ]
-    symbols: [ _malloc, _free, _memcpy, dyld_stub_binder ]
+    symbols: [ _malloc, _free, _memcpy, _memcmp, dyld_stub_binder ]
 ...
 T
 clang -target arm64-apple-ios26.0 -Os -fvisibility=hidden -fno-stack-protector -Wall -c plugin.c -o "$T"/plugin.o

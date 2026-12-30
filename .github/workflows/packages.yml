@@ -71,7 +71,7 @@ jobs:
             build/win/lib
             build/win/cc.exe
             build/macros/OpenAppleMacrosServer.exe
-          key: windows-${{ matrix.part }}-${{ hashFiles('build.sh', 'tools/windows/build.sh', 'tools/windows/swift.sh', 'tools/windows/cc.c', '*.windows.patch') }}
+          key: windows-${{ matrix.part }}-${{ hashFiles('build.sh', 'tools/windows/build.sh', 'tools/windows/swift.sh', 'tools/windows/cc.c', '*.patch') }}
       - if: matrix.part == 'macros' && steps.kept.outputs.cache-hit != 'true'
         run: tools/windows/swift.sh
       - if: steps.kept.outputs.cache-hit != 'true'

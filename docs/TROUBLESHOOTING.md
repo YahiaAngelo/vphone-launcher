@@ -24,6 +24,8 @@ Most answers are in the device's log. In the window: **Open folder** on the devi
 
 **It is slow for the first minute.** iOS starts hundreds of programs at first. After an update, the first start also translates iOS again.
 
+**A new device shows the Apple logo with a bar for minutes.** The system it is a copy of was not finished: version 0.1.0 could stop it too early. The next `ios create` finishes it, once, and the devices made after that start at once.
+
 **It uses a lot of memory.** About 5 GB on Linux and 8 to 9 GB on Windows is normal after some minutes, more with heavy apps open. If it is much more, look into `systems/ID/aot`: without `system.a64` there, every program translates iOS for itself. Turn all devices off and start one from a terminal to see why it was not made:
 
 ```sh

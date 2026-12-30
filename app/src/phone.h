@@ -91,6 +91,7 @@ class Phones : public QObject {
     Q_PROPERTY(QList<Phone *> list MEMBER list NOTIFY listChanged)
     Q_PROPERTY(QString clean MEMBER clean NOTIFY setupChanged)          // the system a clean phone has; empty: there is no clean phone here
     Q_PROPERTY(bool working MEMBER working NOTIFY workingChanged)
+    Q_PROPERTY(QString doing MEMBER doing NOTIFY workingChanged)       // what a longer job is at, as the command says it
     Q_PROPERTY(int copied MEMBER copied NOTIFY workingChanged)         // of a new phone, in percent; below 0: no telling
     Q_PROPERTY(QString step MEMBER step NOTIFY setupChanged)            // what `ios setup` does now; empty: it does not run
     Q_PROPERTY(Phone *first MEMBER first NOTIFY setupChanged)          // the clean phone that `ios setup` starts for the first time; only to be looked at
@@ -111,7 +112,7 @@ public:
     Q_PROPERTY(bool portable READ portable NOTIFY folderChanged)       // this is an unpacked copy that is not in the app launcher
     explicit Phones(QObject *parent = nullptr); QList<Phone *> list; Phone *first = nullptr; QVariantList needs, kinds; QString wanted, wantedIos, cure, checking, clean, step;
     QString folder() const { return data(); } bool movable() const; double room() const; bool shares() const { return shares_at(data()); } bool portable() const; Q_INVOKABLE void check(); Q_INVOKABLE void mend(); Q_INVOKABLE void moveTo(const QString &to); Q_INVOKABLE void install();
-    Q_INVOKABLE static void copy(const QString &text); Q_INVOKABLE static void show(const QString &path); double part = -1; int copied = -1; bool working = false, elsewhere = false; void outside();
+    Q_INVOKABLE static void copy(const QString &text); Q_INVOKABLE static void show(const QString &path); double part = -1; int copied = -1; QString doing; bool working = false, elsewhere = false; void outside();
     Phone *find(const QString &id) const;
     Q_INVOKABLE void create(const QString &name, const QString &from, const QString &model = QString(), const QString &version = QString(), bool slim = false); bool little() const { return pc_memory() < 24; } Q_INVOKABLE void want(const QString &model, const QString &version = QString()); Q_INVOKABLE void remove(Phone *p); Q_INVOKABLE QString free(const QString &name) const;
     Q_INVOKABLE static QString fileOf(const QUrl &u) { return u.toLocalFile(); }

@@ -656,9 +656,17 @@ def speaker():
     if any(a <= n < b for a, b in ((2025, 3000), (4013, 5000), (8010, 8011), (8021, 9000), (10012, 10013), (12002, 12004))) and os.path.isdir(os.path.dirname(p)):
         d = plistlib.load(open(p, 'rb')) if os.path.exists(p) else {}
         if d.get('ProductIDOverride') != n: d['ProductIDOverride'] = n; plistlib.dump(d, open(p, 'wb'), fmt=plistlib.FMT_BINARY)
+def shaders():
+    """Our shader compiler in the system, which came with its setup: the one of this version of the program, if no other phone uses it."""
+    n = 'libAppleParavirtCompilerPluginIOGPUFamily.dylib'; f = f'{S}/sys/System/Library/Extensions/AppleParavirtGPUMetalIOGPUFamily.bundle/{n}'
+    try:
+        b = open(f'{R}/firmware/shaders/{n}', 'rb').read()
+        if open(f, 'rb').read() == b or any(y['on'] and system(y) == S for y in devices()): return
+        open(f + '.new', 'wb').write(b); os.chmod(f + '.new', 0o755); os.replace(f + '.new', f)
+    except OSError: pass                                                        # the one there goes on working
 def begin():
     if not runs():
-        speaker(); clock(); current(); renew(); upright_again(); no_dictation(); no_radio()
+        speaker(); clock(); shaders(); current(); renew(); upright_again(); no_dictation(); no_radio()
         import slim as services; services.write(D, json.load(open(D + '/device.json')).get('slim'))
         if os.path.exists(D + '/fold'): os.unlink(D + '/fold')
         engine(); t = time.time()

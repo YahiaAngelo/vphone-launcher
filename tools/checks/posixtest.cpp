@@ -1,4 +1,5 @@
 // Linux's file calls, as the engine uses them: on Windows it checks src/windows/posix, on Linux the test itself. posixtest FOLDER (empty, for its files). On Windows: -include posix.h -DIOSNATIVE.
+#include <setjmp.h>
 #include <atomic>
 #include <pthread.h>
 #include <arpa/inet.h>
@@ -171,11 +172,11 @@ int main(int argc, char **argv) {
         std::atomic<int> tid{0}; std::atomic<bool> go{false}; std::thread p([&] { tid = (int)syscall(SYS_gettid); while (!go) usleep(500); }); while (!tid) usleep(500); OK(syscall(SYS_tgkill, getpid(), (int)tid, 0) == 0); OK(syscall(SYS_tgkill, getpid(), (int)syscall(SYS_gettid), 0) == 0);
         go = true; p.join(); usleep(20000); ERR((int)syscall(SYS_tgkill, getpid(), (int)tid, 0), ESRCH); }
     {   // a pipe with a name
-        struct stat s; char b[16]; OK(mkfifo("ff", 0600) == 0); ERR(mkfifo("ff", 0600), EEXIST); OK(stat("ff", &s) == 0 && S_ISFIFO(s.st_mode)); ERR(open("ff", O_WRONLY | O_NONBLOCK), ENXIO); const int a = open("ff", O_RDWR | O_NONBLOCK), w = open("ff", O_WRONLY | O_NONBLOCK); OK(a >= 0 && w >= 0); OK(fstat(a, &s) == 0 && S_ISFIFO(s.st_mode)); ERR(read(a, b, 16), EAGAIN);
+        signal(SIGPIPE, SIG_IGN); struct stat s; char b[16]; OK(mkfifo("ff", 0600) == 0); ERR(mkfifo("ff", 0600), EEXIST); OK(stat("ff", &s) == 0 && S_ISFIFO(s.st_mode)); ERR(open("ff", O_WRONLY | O_NONBLOCK), ENXIO); const int a = open("ff", O_RDWR | O_NONBLOCK), w = open("ff", O_WRONLY | O_NONBLOCK); OK(a >= 0 && w >= 0); OK(fstat(a, &s) == 0 && S_ISFIFO(s.st_mode)); ERR(read(a, b, 16), EAGAIN);
         const int ep = epoll_create1(0); epoll_event e{}, o; e.events = EPOLLIN; OK(epoll_ctl(ep, EPOLL_CTL_ADD, a, &e) == 0); OK(epoll_wait(ep, &o, 1, 0) == 0); std::thread t([&] { usleep(30000); OK(write(w, "abc", 3) == 3); }); OK(epoll_wait(ep, &o, 1, 3000) == 1); t.join(); int n = 0; OK(ioctl(a, FIONREAD, &n) == 0 && n == 3); OK(read(a, b, 2) == 2 && b[1] == 'b'); OK(epoll_wait(ep, &o, 1, 0) == 1); OK(read(a, b, 16) == 1); OK(epoll_wait(ep, &o, 1, 0) == 0); close(ep);
         OK(write(w, "zz", 2) == 2); close(a); ERR(write(w, "x", 1), EPIPE); close(w); std::thread u([&] { const int q = open("ff", O_WRONLY); OK(q >= 0); usleep(20000); OK(write(q, "late", 4) == 4); close(q); }); const int r = open("ff", O_RDONLY); OK(r >= 0); OK(read(r, b, 16) == 4 && !memcmp(b, "late", 4)); u.join(); OK(read(r, b, 16) == 0); pollfd p{r, POLLIN, 0}; OK(poll(&p, 1, 0) == 1 && p.revents & POLLHUP); close(r); OK(unlink("ff") == 0); }
     {   // a jump back out of a deeper function, into one with a large frame of its own
-        struct Deep { [[gnu::noinline]] static void down(sigjmp_buf &b, int n) { volatile char fill[300]; fill[n] = 1; if (n) down(b, n - 1); siglongjmp(b, 7); } [[gnu::noinline]] static int in(long *p, double d) { sigjmp_buf b; volatile int times = 0; volatile char big[500]; big[3] = 5; if (const int r = sigsetjmp(b, 0)) return r == 7 && times == 1 && *p == 0x1234567 && d == 2.5 && big[3] == 5; times = times + 1; down(b, 20); return 0; } };
+        struct Deep { [[gnu::noinline]] static void down(sigjmp_buf &jb, int n) { volatile char fill[300]; fill[n] = 1; if (n) down(jb, n - 1); siglongjmp(jb, 7); } [[gnu::noinline]] static int in(long *p, double d) { sigjmp_buf jb; volatile int times = 0; volatile char big[500]; big[3] = 5; if (const int r = sigsetjmp(jb, 0)) return r == 7 && times == 1 && *p == 0x1234567 && d == 2.5 && big[3] == 5; times = times + 1; down(jb, 20); return 0; } };
         long v = 0x1234567; for (int i = 0; i < 3; i++) OK(Deep::in(&v, 2.5) == 1); }
     halting(argv[0]); printf("%d of %d right%s\n", g_n - g_bad, g_n, g_bad ? "" : ": all right"); return g_bad != 0;
 }

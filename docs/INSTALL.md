@@ -14,7 +14,7 @@
 
 From 4.5 GB on (3 GB on Windows, which adds some memory of its own for every program), programs of iOS that have nothing to do are ended, as on a real iPhone.
 
-With less memory, make the device [slim](COMMANDS.md#slim-devices): on Windows it took 5 GB instead of 8.7, and 8.3 GB of what is promised instead of 13.4; on Linux 3.2 GB instead of 6.1 with the same three apps opened. The app suggests it on a computer with less than 24 GB. Not tried yet on one with 16 GB.
+With less memory, make the device [slim](COMMANDS.md#slim-devices): on Windows it took 5 GB instead of 8.7, and 8.3 GB of what is promised instead of 13.4; on Linux 3.2 GB instead of 6.1 with the same three apps opened. The app suggests it on a computer with less than 24 GB. Not tried yet on one with 16 GB, but like one: on Windows with all but 10 GB of the memory taken away, a slim device with two apps left 6 GB free. A normal one ran too, with four apps, but left less than 1 GB.
 
 ## Windows
 

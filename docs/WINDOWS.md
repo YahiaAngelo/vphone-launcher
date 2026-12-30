@@ -423,3 +423,29 @@ Not tried on Windows: the iPhone Duo. On neither system: volume and mute, sound 
 `IOSRUN_SOUND=off` plays nothing, `IOSRUN_SOUND=FILE` writes the samples to a file (32-bit floats, two channels, 48000 Hz).
 
 The parts for both systems are `src/sound.cpp`, `src/mach.cpp`, `src/ipc.cpp`, `src/kern.cpp`, `src/iokit.cpp` and `speaker()` in `ios`; the output on Linux is in `src/os_linux.cpp`. `tools/checks/Sound` plays two tones, and `tools/checks/sound.py` finds the gaps in what `IOSRUN_SOUND=FILE` wrote.
+
+## Apps by others: VLC, Saber, osu!
+
+Three apps from the internet that failed, each for reasons that concern many apps. All of it is needed on both systems.
+
+- **Flutter (Saber): a black picture.** Flutter asks for a surface whose width has a fraction. iOS's own list form gives such numbers another length, and the engine took them for something else.
+- **OpenGL ES (VLC): the shader service crashed, then a black picture.** OpenGL on iOS is a layer on Metal. It looks for its driver by a name that the GPU did not say. It makes shaders in Metal's inner form without going through Metal's compiler, so that much of what Metal always writes was missing; `firmware/shaders/plugin.c` adds it. Then nothing was refused and nothing was seen: OpenGL's depth goes from -1 to 1 and Metal's from 0 to 1, and VLC draws at -1. Apple's GPUs have a switch for that. Here the plug-in changes the end of an OpenGL vertex shader, and `reims-vgpu.patch` the viewport of a pass that is OpenGL's (told by its restart index, which only OpenGL sends).
+- **.NET (osu!): it ended at once.** A null reference in .NET is a real memory fault, which its signal handler turns into an exception. For that the handler needs the exact instruction and registers, and what it changes has to be taken over. A translated block does not know its instruction any more, so for programs with .NET the translator writes down which instruction of the phone each memory access is from (`fault_pcs` in `dynarmic.patch`). Others are not slowed down.
+- **Realm (osu! and very many others): `mkfifo` was missing.** Windows has no pipes that are files. `src/windows/posix/events.cpp` has its own: a marked file, and shared memory that Windows lets go of by itself when its last user is gone.
+- .NET also asks dyld for the list of loaded libraries (`task_info`), and on Windows Clang's own `setjmp` came back with a wrong frame pointer (`posix_setjmp`).
+
+Tried on Windows, on a slim iPhone 16 with iOS 26.6.2: VLC plays an H.264 video in the right colours; Saber opens and takes touches; osu! reaches its menu and its first setup, which was clicked through. Not tried: a whole game of osu!, its sound, VLC with other formats or subtitles, other OpenGL apps. On Linux the engine, the translator's tests, the file tests and reims-vgpu's tests of drawing commands ran in WSL; the three apps have not run there.
+
+Three calls of iOS's surfaces, 0x20, 0x28 and 0x29, are still not answered (`surface call … not handled` in the log). No harm was seen.
+
+## Memory: like a PC with 16 GB
+
+On the PC with 64 GB a program held so much memory that 10 GB were left, about what Windows leaves on one with 16 GB.
+
+| | Free at the Home Screen | Least | Programs |
+|---|---|---|---|
+| Slim, two apps | 7.2 GB | 5.8 GB | 99 |
+| Normal, the first start | 4.8 GB | 2.7 GB | 274 |
+| Normal, the second start, four apps | 2.1 GB | 0.6 GB | 266 |
+
+Nothing failed, but a normal device leaves no room for an editor and a build beside it. A real PC with 16 GB also has a slower graphics card and a smaller page file; that was not tried.

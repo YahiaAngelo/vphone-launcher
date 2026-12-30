@@ -72,7 +72,7 @@ Xcode and Swift projects also need [the Swift tools](docs/APPS.md#set-up-the-swi
 | System | Ubuntu 24.04, Debian 13, Fedora 40, or newer | Windows 11 |
 | Processor | 64-bit Intel or AMD with AVX2 | the same |
 | Graphics | a Vulkan driver | the same |
-| Memory | 16 GB should do for one device | 32 GB, or a large page file |
+| Memory | 16 GB should do for one device | 32 GB; 16 GB should do for a slim device |
 | Free disk space | 37 GB to set up, 24 GB of it stays in use | 45 GB to set up, 23 GB of it stays in use |
 
 A running device takes 5 to 6 GB of memory on Linux and 8 to 9 GB on Windows. A [slim device](docs/COMMANDS.md#slim-devices) needs about 40 % less. [The details](docs/INSTALL.md#requirements).
@@ -87,6 +87,8 @@ It does not replace a real iPhone: try your app on one before you publish it.
 - **Apple's security chip and DRM**, and what needs them, such as the Weather widget's data or signing in to the App Store.
 - **Bluetooth, cellular, and IPv6 inside a device.** On Windows its connections still go over IPv6 where a site has it. The camera and the sensors are stand-ins.
 - Some background services of iOS still stop now and then.
+
+Apps by others, as `.ipa` files, that were tried on Windows: VLC (plays videos, with OpenGL), Saber (Flutter) and osu! (.NET, with the Realm database).
 
 ## What was tried
 

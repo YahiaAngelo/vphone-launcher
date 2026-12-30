@@ -27,8 +27,9 @@ inline int bad(int e) { errno = e; return -1; } inline int bad_win() { return ba
 void inet_close(HANDLE h);
 struct File; using FileP = std::shared_ptr<File>;
 struct File { enum Kind { DISK, DIR, CONSOLE, PIPE, EVENT, EMPTY, RANDOM, PLACE, SOCK, LISTEN, EPOLL, PROCESS, INET } kind; HANDLE h = INVALID_HANDLE_VALUE; int fl = 0; S path; std::mutex mu; i64 pos = 0; std::vector<struct dirent> list; bool listed = false; HANDLE h2 = nullptr; std::atomic<u64> count{0};
-    int fam = 0, type = 0, prio = 0; u32 left = 0; bool eof = false, shut = false; S name, peer; std::mutex in; std::vector<HANDLE> more; std::vector<FileP> came; std::shared_ptr<struct Epoll> ep; int err = 0, rto = 0, sto = 0, tell = 0; std::vector<S> packets;   // sockets: left: of the message being read; more: a listener's waiting ends; came: files that arrived with it. count of a process: its number
-    ~File() { if (h != INVALID_HANDLE_VALUE) { if (kind == INET) inet_close(h); else CloseHandle(h); } if (h2) CloseHandle(h2); for (HANDLE x : more) CloseHandle(x); } };
+    int fam = 0, type = 0, prio = 0; u32 left = 0; bool eof = false, shut = false; S name, peer; std::mutex in; std::vector<HANDLE> more; std::vector<FileP> came; std::shared_ptr<struct Epoll> ep; int err = 0, rto = 0, sto = 0, tell = 0; std::vector<S> packets; HANDLE alt = INVALID_HANDLE_VALUE; u64 since = 0; u32 other = 0; u16 port = 0;   // alt..port: a connection over IPv6 that is being made, see race() in inet.cpp.
+    // sockets: left: of the message being read; more: a listener's waiting ends; came: files that arrived with it. count of a process: its number
+    ~File() { if (alt != INVALID_HANDLE_VALUE) inet_close(alt); if (h != INVALID_HANDLE_VALUE) { if (kind == INET) inet_close(h); else CloseHandle(h); } if (h2) CloseHandle(h2); for (HANDLE x : more) CloseHandle(x); } };
 FileP file_of(int fd); int file_put(FileP f, bool cloexec, int least = 0);                      // null and EBADF; the lowest free number
 extern bool (*posix_reachable)(uint64_t at, uint64_t size);                                    // os_reachable (src/os.h), if the engine is there: before Windows is given an address of the program's
 inline bool os_ready(const void *p, size_t n) { return !posix_reachable || posix_reachable((u64)p, n); }

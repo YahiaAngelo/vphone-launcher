@@ -2,7 +2,7 @@
 # noapple.sh [FOLDER]: is anything of Apple's in here, or of vphone-cli's ready-made programs? Of the repository's files (no FOLDER), or of an unpacked package (FILES=LIST: only of those in it, each ended by a zero). package.sh asks it for every package.
 # It knows the ways it could happen, not every one: look at new data files yourself too.
 R=$(dirname "$(dirname "$(dirname "$(realpath "$0")")")"); cd "${1:-$R}" || exit 1; bad=0; no() { echo "not ours: $*"; bad=$((bad + 1)); }
-OURS='^(\./)?(tools/autolock/autolock|firmware/shaders/libAppleParavirtCompilerPluginIOGPUFamily\.dylib|tools/checks/Xcode/Classic/Assets\.xcassets/AppIcon\.appiconset/icon\.png|docs/images/(banner-dark|banner-light|devices)\.png)$'   # built from the source beside them, and our own drawings
+OURS='^(\./)?(tools/autolock/autolock|firmware/shaders/libAppleParavirtCompilerPluginIOGPUFamily\.dylib|firmware/sound/vPhoneSound|tools/checks/Xcode/Classic/Assets\.xcassets/AppIcon\.appiconset/icon\.png|docs/images/(banner-dark|banner-light|devices)\.png)$'   # built from the source beside them, and our own drawings
 if [ -n "$FILES" ]; then mapfile -d '' L < "$FILES"; elif [ -n "$1" ]; then mapfile -d '' L < <(find . -type f -print0); else mapfile -d '' L < <(git ls-files -z); fi
 H=$(cut -d' ' -f1 "$R/firmware/helpers.sha256")
 for f in "${L[@]}"; do

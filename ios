@@ -7,6 +7,7 @@
   ios systems [--all] [--json] the iPhones and iPads that a device here can be, and what is ready (--all: with every iOS version)
   ios create NAME [--model 'iPhone 17'] [--ios VERSION | --from DEVICE]
                                a new phone: clean, with the newest iOS here or VERSION, or a copy of one that is off
+                               (--slim: as `ios slim on`, and without most of Apple's apps; with --all-apps: with them)
   ios rename DEVICE NAME | delete DEVICE [--yes]
   ios -d DEVICE COMMAND        which phone any command is for; without it: the one that runs, or else the one that ran last
   ios start                    start the phone and its window (nothing happens if it runs; --no-window: only the phone)
@@ -26,6 +27,7 @@
   ios tap X Y [SECONDS] | drag X Y X2 Y2 | home      X and Y from 0 to 1, in the picture as `ios shot` shows it
   ios fold [open | half | closed]          a phone that folds; without a word: how it is
   ios turn [right | left | upside-down | upright | next | back]     turns the device; without a word: how it is
+  ios slim [on | off] [--keep search,photos]         a device that needs less memory: services an app seldom needs do not start, from its next start on; without a word: how it is, and what there is to keep
   ios report                   what an issue on GitHub needs: this computer, the devices, and the end of the log, without your name
   ios files APP                where the app's data is on this computer
   ios set [NAME VALUE]         settings to try an app with, which take effect at once; without words: how they are
@@ -115,12 +117,13 @@ def clone(a, b):
 def erase(d):
     d = os.path.realpath(d)
     if os.path.dirname(d) != os.path.realpath(HOME): die('not a phone: ' + d)
-    g = f'{HOME}/.gone-{os.getpid()}'; os.rename(d, g); subprocess.run(['chmod', '-R', 'u+rwX', g], capture_output=True); shutil.rmtree(g)                 # out of sight first: it takes a second
+    g = f'{HOME}/.gone-{os.getpid()}'; os.rename(d, g); wipe(g)                 # out of sight first: it takes a second
+def wipe(d): subprocess.run(['chmod', '-R', 'u+rwX', d], capture_output=True); shutil.rmtree(d)
 def offers():                                                                 # every iPhone that `ios setup` can make here, and whether it has
     here = [x for _, x in systems()]; have = {x.get('system') for x in here}; size = {m['machine']: m for m in json.load(open(R + '/firmware/models.json'))}
     l = json.load(open(R + '/firmware/versions.json'))['systems']; ids = {x['id'] for x in l}; l += [{**x, 'id': x['system']} for x in here if x.get('system') and x['system'] not in ids]      # made from a file with a version that is not in the list
     return [{k: x[k] for k in ('id', 'model', 'machine', 'ios', 'build')} | {'ready': x['id'] in have, 'tested': bool(x.get('tested')), 'inches': size.get(x['machine'], {}).get('inches', '')} for x in l]
-def create(name, source, version=None, kind=None):
+def create(name, source, version=None, kind=None, slim=None, everything=False):
     name = called(name); f = device(source) if source else None; a = [y[0] for y in systems() if not version or version in (y[1]['ios'], y[1]['build'], y[1].get('system'))]
     if kind:
         w = kind.strip().lower(); kind = next((x['model'] for x in offers() if w in (x['model'].lower(), x['model'].lower().removeprefix('iphone '))), None) or die(f'there is no {kind.strip()} (ios systems)')
@@ -128,14 +131,41 @@ def create(name, source, version=None, kind=None):
         a = [y[0] for y in systems() if y[0] in a and y[1]['model'] == kind]
         if not f and not a: die(f'{os_of(kind)} for {kind} is not here yet: ios setup "{kind}"')
     if not f and not a: die(f'there is no clean phone with iOS {version} (ios systems)' if version else 'there is no clean phone to start from: ios setup makes one, or use --from DEVICE')
-    old = f"{HOME}/{f['id']}" if f else a[0]; src = old + '/data'
+    old = f"{HOME}/{f['id']}" if f else a[0]
+    if slim is not None and not f and not everything: old = slim_base(old)
+    src = old + '/data'
     if f and f['on']: die(f"{f['name']} runs: stop it first, a copy of a disk in use would be damaged")
     k = re.sub('[^a-z0-9]+', '-', name.lower()).strip('-')[:20] or 'phone'; i = k; n = 2
     while os.path.exists(f'{HOME}/{i}'): i = f'{k}-{n}'; n += 1
     d = f'{HOME}/{i}'; os.makedirs(d); x = json.load(open(old + '/device.json')); x['name'] = name
+    if slim is not None: x['slim'] = slim
     try: clone(src, d + '/data'); open(d + '/device.json', 'w').write(json.dumps(x, indent=1))
     except OSError as e: erase(d); die(f'it could not be made: {e}')
     print(f'{name} is ready: ios -d {i} start')
+def slim_base(clean):
+    """The clean phone that new slim ones are copies of: without the apps in tools/slim.py, and started once since. It is made at the first slim phone of an iOS."""
+    global D, LOG, S; from slim import without_apps; b = os.path.dirname(clean) + '/slim'
+    if os.path.exists(b + '/device.json'): return b
+    t = b + '.part'; lock = t + '.pid'
+    if os.path.exists(lock) and environ(int(open(lock).read() or 0)): die('the slim system is being made already: try again when it is ready')
+    open(lock, 'w').write(str(os.getpid())); was = D, LOG, S, dict(os.environ)
+    try:
+        if os.path.exists(t): D = t; stop(); time.sleep(1); wipe(t)             # of one that was cut off
+        print('Making a slim system, once for this iOS: that takes some minutes', flush=True); os.makedirs(t); clone(clean + '/data', t + '/data'); without_apps(t, wipe)
+        x = json.load(open(clean + '/device.json')); x['slim'] = []; open(t + '/device.json', 'w').write(json.dumps(x, indent=1))
+        D = t; LOG = D + '/run.log'; S = os.path.dirname(clean); os.environ.update(IOSRUN_DEVICE=D, IOSRUN_SYSTEM=S, IOSRUN_NAME='slim')
+        try: begin(); ready(900); awake(); calm(15, 60)
+        finally: stop(); time.sleep(2)
+        for x in os.listdir(D):
+            if x not in ('data', 'device.json'): os.unlink(f'{D}/{x}')
+        settled(t, b); return b
+    finally: D, LOG, S = was[:3]; os.environ.clear(); os.environ.update(was[3]); os.unlink(lock)
+def settled(a, b):
+    for i in range(50):                                                         # Windows refuses while somebody, the app or a virus scanner, reads a file in it
+        try: return os.rename(a, b)
+        except PermissionError:
+            if i == 49: raise
+            time.sleep(.2)
 def rename(x, name):
     if name.strip().lower() != x['name'].lower(): name = called(name)
     f = f"{HOME}/{x['id']}/device.json"; j = json.load(open(f)); j['name'] = name.strip(); open(f + '.new', 'w').write(json.dumps(j, indent=1)); os.replace(f + '.new', f)
@@ -327,7 +357,10 @@ def app(n):
     find = lambda a: [x for x in a if x['bundle_id'] == n] or [x for x in a if n.lower() in (x['name'].lower(), os.path.basename(x['bundle_path'])[:-4].lower())]
     m = find(installed()) or find(own(n)) or find(apps())
     if not m: die(f'no app called {n}')
-    return m[0]
+    def hidden(x):                                                             # iOS has two apps called Settings, five called Wallet: all but one are parts of others, without an icon
+        try: return 'hidden' in plistlib.load(open(host(x['bundle_path']) + '/Info.plist', 'rb')).get('SBAppTags', [])
+        except (OSError, plistlib.InvalidFileException): return False
+    return min(m, key=hidden) if len(m) > 1 else m[0]
 def host(p):                                                                   # the phone's disks are folders here: data, and the system's for what is not there
     p = re.sub('^/private', '', p); d = D + '/data' + p; return d if os.path.exists(d) or not os.path.exists(S + '/sys' + p) else S + '/sys' + p
 def program(a): return plistlib.load(open(host(a['bundle_path']) + '/Info.plist', 'rb'))['CFBundleExecutable']
@@ -516,9 +549,40 @@ def renew():
     for x in glob.glob(g + 'lsd.iconscache/Library/Caches/com.apple.IconsCache/*'): shutil.rmtree(x, ignore_errors=True)
     for x in glob.glob(g + 'mobilegestaltcache/Library/Caches/com.apple.MobileGestalt.plist'): os.unlink(x)
     j['caches'] = 1; open(f + '.new', 'w').write(json.dumps(j, indent=1)); os.replace(f + '.new', f)
+def kept(l):
+    from slim import CATEGORIES; l = [x for x in l.split(',') if x]; x = [x for x in l if x not in CATEGORIES]
+    return die(f"there is no {', '.join(x)} to keep: {', '.join(CATEGORIES)}") if x else l
+def slimmer(word, keep):
+    """`slim` in device.json: the categories of services that stay, or nothing for a device with everything."""
+    from slim import CATEGORIES; f = D + '/device.json'; j = json.load(open(f))
+    if word not in (None, 'on', 'off'): die('ios slim [on | off] [--keep search,photos]')
+    if word is None and keep is not None: die('--keep goes with ios slim on')
+    if word:
+        j.pop('slim', None)
+        if word == 'on': j['slim'] = kept(keep or '')
+        open(f + '.new', 'w').write(json.dumps(j, indent=1)); os.replace(f + '.new', f)
+    now = j.get('slim'); print('off' if now is None else 'on' + (', with ' + ', '.join(now) if now else ''))
+    if word is None:
+        for k, (n, d, l) in CATEGORIES.items(): print(f"  {k:13} {'off' if now is not None and k not in now else 'on':4} {n}. Without it: {d}")
+    elif runs(): print('from the next start of the device on')
+def speaker():
+    """The phone's sound driver (firmware/sound) belongs in its system: put there when it is missing or from an older version. Without it the phone is silent, and videos with sound do not play."""
+    to = S + '/sys/Library/Audio/Plug-Ins/HAL/vPhoneSound.driver'
+    for n in ('Info.plist', 'vPhoneSound'):
+        try:
+            b = open(f'{R}/firmware/sound/{n}', 'rb').read()
+            if os.path.exists(f'{to}/{n}') and open(f'{to}/{n}', 'rb').read() == b: continue
+            os.makedirs(to, exist_ok=True); t = f'{to}/.{n}.{os.getpid()}'; open(t, 'wb').write(b); os.chmod(t, 0o755); os.replace(t, f'{to}/{n}')
+        except OSError as e: print(f'the phone may be silent: {e}', file=sys.stderr); os.path.exists(f'{to}/.{n}.{os.getpid()}') and os.unlink(f'{to}/.{n}.{os.getpid()}')      # another phone with this system runs, and holds the file
+    # iOS knows the newest models' speakers by a number, which their tuning's folder has in its name. Only, on a virtual device, as this one says it is, it takes those for a plain "virtual iPad" without a tuning, and gives up. This says the number
+    n = next((int(m[1]) for m in map(re.compile(r'AID(\d+)$').match, os.listdir(S + '/sys/Library/Audio/Tunings') if os.path.isdir(S + '/sys/Library/Audio/Tunings') else []) if m), 0); p = D + '/data/var/mobile/Library/Preferences/com.apple.audio.virtualaudio.plist'
+    if any(a <= n < b for a, b in ((2025, 3000), (4013, 5000), (8010, 8011), (8021, 9000), (10012, 10013), (12002, 12004))) and os.path.isdir(os.path.dirname(p)):
+        d = plistlib.load(open(p, 'rb')) if os.path.exists(p) else {}
+        if d.get('ProductIDOverride') != n: d['ProductIDOverride'] = n; plistlib.dump(d, open(p, 'wb'), fmt=plistlib.FMT_BINARY)
 def begin():
     if not runs():
-        clock(); current(); renew(); upright_again(); no_dictation(); no_radio()
+        speaker(); clock(); current(); renew(); upright_again(); no_dictation(); no_radio()
+        import slim as services; services.write(D, json.load(open(D + '/device.json')).get('slim'))
         if os.path.exists(D + '/fold'): os.unlink(D + '/fold')
         engine(); t = time.time()
         while not runs():
@@ -579,11 +643,7 @@ def made(what, tell):
             if notes and n == 1: say('Translating what this system uses, once'); translate(notes); shutil.rmtree(notes, ignore_errors=True)
         for x in os.listdir(D):
             if x not in ('data', 'device.json'): os.unlink(f'{D}/{x}')
-        for i in range(50):                                                     # Windows refuses while somebody, the app or a virus scanner, reads a file in it
-            try: os.rename(f, S + '/new'); break
-            except PermissionError:
-                if i == 49: raise
-                time.sleep(.2)
+        settled(f, S + '/new')
     print('Ready: ios create NAME --model MODEL makes a phone')
 def swiftdata():
     """The helper for the macros of SwiftData (@Model ...), which xtool's iPhone SDK does not hold yet, and of Foundation (#Predicate), where Swift for Linux writes code for Linux: fetched once from its makers. '' if the SDK has it, or without internet."""
@@ -705,6 +765,8 @@ def main(a):
     if '--model' in a: k = a.index('--model'); kind = a[k + 1] if len(a) > k + 1 else die('--model needs a name (ios systems)'); del a[k:k + 2]
     if '--target' in a: k = a.index('--target'); TARGET = a[k + 1] if len(a) > k + 1 else die('--target needs the name of an app in the project'); del a[k:k + 2]
     if '--from' in a: k = a.index('--from'); f = a[k + 1] if len(a) > k + 1 else die('--from needs a phone'); del a[k:k + 2]
+    keep = None
+    if '--keep' in a: k = a.index('--keep'); keep = a[k + 1] if len(a) > k + 1 else die('--keep needs names (ios slim)'); del a[k:k + 2]
     o = [x for x in a if x.startswith('--')]; a = [x for x in a if not x.startswith('--')]; c, *a = a or ['help']
     if c == 'help': return print(__doc__)
     need = {'create': 1, 'rename': 2, 'delete': 1, 'run': 1, 'debug': 1, 'logs': 1, 'open': 1, 'close': 1, 'remove': 1, 'url': 1, 'files': 1, 'tap': 2, 'drag': 4}.get(c, 0)
@@ -727,11 +789,12 @@ def main(a):
             y = [x for x in l if x['model'] == m]; print(f"{m:36} {os_of(m)} {y[0]['ios']}" + (f" to {y[-1]['ios']}" if len(y) > 1 else '') + ''.join(f"; {x['ios']} {' and '.join([w for w in ('tested', 'ready') if x[w]])}" for x in y if x['tested'] or x['ready']))
         return print('\nios setup "MODEL" --ios VERSION gets one from Apple. Only those that say "tested" were tried here')
     if c == 'report': return report()
-    if c == 'create': return create(' '.join(a), f, v, kind)
+    if c == 'create': return create(' '.join(a), f, v, kind, kept(keep or '') if '--slim' in o else None, '--all-apps' in o)
     if c == 'rename': return rename(device(a[0]), ' '.join(a[1:]))
     if c == 'delete': return delete(device(a[0]), '--yes' in o)
     os.makedirs(CACHE, exist_ok=True); pick(n)
     if c == 'start': return start('--no-window' not in o)
+    if c == 'slim': return slimmer(a[0] if a else None, keep)
     if c == 'status': return print('running' if runs() else 'not running')
     if c == 'stop': return stop()
     if c == 'run': return sys.exit(run(a[0], everything, release))

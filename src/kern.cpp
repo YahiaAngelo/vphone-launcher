@@ -342,10 +342,14 @@ void bsd_call(Thread &t, int nr) {
         const std::string at = folder_by_number(a2 ? *(u32 *)untag(a2) : 0, a3);
         if (at.empty()) { e = 2; if (g_trace) logf("  file number %lu: not known", a3); } else if (a1 < at.size() + 1) e = 28; else { strcpy((char *)untag(a0), at.c_str()); r = at.size() + 1; } break; }
     case 483: e = 1; break;
+    case 203: case 204: case 324: case 325: r = 0; break;                       // mlock, munlock, all of it: a sound buffer should not leave the memory. Only speed depends on it
+    case 548: r = 0; break;                                                     // a filter for a thread's system calls: not kept
+    case 496: case 497: case 498: { extern u64 link_call(int, u64, u64, u64, u64, u64); r = link_call(nr, a0, a1, a2, a3, a4); break; }
     case 500: sys(getrandom((void *)a0, a1, 0)); r = 0; break;
     case 520: {                                                                 // terminate_with_payload: end another program, or itself
         const char *who = "?"; { Locked l; auto i = SH->spaces->find((i32)a0); if (i != SH->spaces->end()) who = i->second->name; } logf("iosrun: %s ends %s (%d), reason %u/%lu: %s", g_space->name, who, (i32)a0, (u32)a1, a2, a5 ? gs(a5) : "");
         if ((i32)a0 <= 0) { e = 22; break; } if (::kill((i32)a0, 9)) e = bsd_error(errno); break; }
+    case 9001: { extern u64 sound_call(u64, u64, u64); if (a0 != 2 && a0 != 1 && !os_reachable(untag(a1), a0 == 3 ? a2 * 8 : a2)) { e = 14; break; } e = sound_call(a0, untag(a1), a2); break; }      // the phone's sound driver, firmware/sound
     case 521: { logf("iosrun: the program gave up: %s", a4 ? gs(a4) : "(no reason)"); t.dump("abort_with_payload"); _exit(134); }
     default: { static std::atomic<u32> told[600]; const bool again = nr >= 0 && nr < 600 && told[nr] >= 8; if (!again && nr >= 0 && nr < 600) told[nr]++;      // some programs try without end
         if (g_trace || (nr != 0 && !again)) logf("iosrun: system call %d not handled (%lx %lx %lx %lx) lr %#lx", nr, a0, a1, a2, a3, t.x(30)); e = 78; }

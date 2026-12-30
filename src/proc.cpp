@@ -205,6 +205,7 @@ static u64 now_ms() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.t
 // ---- memory. A real iPhone ends programs that have nothing to do when memory is short; launchd starts them again when somebody asks for them. iOS says which: those that
 // launchd follows and that are not busy, and those (apps, widgets) that runningboardd puts in the lowest band. Without this all that ever ran stays, 15 GB after ten minutes.
 void memory_priority(int pid, u64 p) { Locked l; Space *s = pid == getpid() ? g_space : nullptr; if (!s) { auto i = SH->spaces->find(pid); if (i == SH->spaces->end()) return; s = i->second; } const i32 b = *(i32 *)p; if (b != s->band) { s->band = b; s->since = now_ms(); } }
+std::string sh_report(), surface_report();
 static void keep_small() {                                                      // a thread of launchd's
     const char *e = getenv("IOSRUN_BUDGET"); const u64 most = (u64)((e ? atof(e) : os_budget) * (1ull << 30)); if (!most) return; const bool say = getenv("IOSRUN_IDLE");
     struct Was { u64 at; u32 n; }; std::map<std::string, Was> ended;            // who comes back at once is left alone, longer each time
@@ -213,6 +214,7 @@ static void keep_small() {                                                      
         { Locked l; for (auto &[pid, s] : *SH->spaces) if (!s->dead && s->linuxpid && pid != 1) { const bool idle = !s->debugged && !(s->idle & 4) && (s->band >= 0 ? !s->band : (s->idle & 3) == 3) && now - s->since > 20000; ask.push_back({s->linuxpid, v.size()}); v.push_back({s->since, 0, pid, s->name, idle, s->band >= 0}); } }
         for (auto &[n, i] : ask) sum += v[i].used = os_used(n);
         if (say) logf("idle: %zu programs, %llu MB, %zu idle", v.size(), (unsigned long long)(sum >> 20), (size_t)std::count_if(v.begin(), v.end(), [](const One &o) { return o.idle; }));
+        if (say) { std::string a, b; { Locked l; a = sh_report(); b = surface_report(); } logf("%s", a.c_str()); logf("%s", b.c_str()); }
         if (sum <= most) continue; std::sort(v.begin(), v.end(), [](const One &a, const One &b) { return std::pair(a.app, a.since) < std::pair(b.app, b.since); });
         for (const One &o : v) { if (sum <= most / 10 * 9) break; if (!o.idle) continue; Was &w = ended[o.name]; if (w.n && now - w.at < 30000ull << std::min(w.n, 6u)) continue;
             Locked l; auto i = SH->spaces->find(o.pid); if (i == SH->spaces->end()) continue; Space *s = i->second; if (s->dead || s->since != o.since || __atomic_load_n(&s->waking, __ATOMIC_SEQ_CST)) continue;   // busy again, or others wait for it to wake them: see suspend_program

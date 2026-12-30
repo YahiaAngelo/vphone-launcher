@@ -1,0 +1,26 @@
+// sixtest: connections of the phone that go out over IPv6 (src/windows/posix/inet.cpp): which address is kept for a site, and that a dead one costs a quarter of a second. Needs the internet; without IPv6 on the PC the parts that need it are left out.
+#include "../../src/windows/posix/inet.cpp"
+#include <thread>
+static int g_n, g_bad; static void say(bool ok, const char *what, double v = 0) { g_n++; g_bad += !ok; printf("%s %s (%g)\n", ok ? "right" : "WRONG", what, v); fflush(stdout); }
+static Six six_(const char *s) { Six x; inet_pton(AF_INET6, s, &x); return x; } static bool is(u32 v4, const char *s) { Six o; return site_get(v4, o) && !memcmp(&o, &(const Six &)six_(s), 16); }
+static struct sockaddr_in to(u32 a, int p) { struct sockaddr_in s{}; s.sin_family = AF_INET; s.sin_port = htons(p); s.sin_addr.s_addr = a; return s; }
+static u32 lookup(const char *name) {                                                         // as mDNSResponder does it
+    S q("\1\2\1\0\0\1\0\0\0\0\0\0", 12); for (const char *p = name; *p;) { const char *e = strchr(p, '.'); const size_t k = e ? e - p : strlen(p); q += (char)k; q.append(p, k); p += k + !!e; } q.append("\0\0\1\0\1", 5); const int s = socket(AF_INET, SOCK_DGRAM, 0); const auto d = to(kNames, 53); sendto(s, q.data(), q.size(), 0, (const struct sockaddr *)&d, sizeof d);
+    unsigned char b[2048]; struct pollfd p{s, POLLIN, 0}; poll(&p, 1, 5000); const int r = (int)recv(s, b, sizeof b, MSG_DONTWAIT); close(s); if (r < (int)q.size() + 12) return 0; size_t i = q.size(); for (int k = b[6] << 8 | b[7]; k-- && i + 12 <= (size_t)r;) { while (b[i] && b[i] < 192) i += 1 + b[i]; i += b[i] ? 2 : 1; const int t = b[i] << 8 | b[i + 1], z = b[i + 8] << 8 | b[i + 9]; i += 10; if (t == 1) { u32 a; memcpy(&a, b + i, 4); return a; } i += z; } return 0;
+}
+struct Got { int r; double ms; int fam; bool page, peer; }; static Got page(u32 a, const char *host, bool block) {
+    Got g{}; const int s = socket(AF_INET, SOCK_STREAM | (block ? 0 : SOCK_NONBLOCK), 0); const auto d = to(a, 80); const i64 t = posix_now(); g.r = connect(s, (const struct sockaddr *)&d, sizeof d); if (g.r && errno == EINPROGRESS) { struct pollfd p{s, POLLOUT, 0}; poll(&p, 1, 20000); int e = 0; socklen_t n = 4; getsockopt(s, SOL_SOCKET, SO_ERROR, &e, &n); g.r = e || !(p.revents & POLLOUT) ? -1 : 0; } g.ms = (posix_now() - t) / 1e6;
+    struct sockaddr_in6 me{}; int n = sizeof me; ws().getsockname((SOCK)file_of(s)->h, (Addr *)&me, &n); g.fam = me.sin6_family; struct sockaddr_in it{}; socklen_t k = sizeof it; getpeername(s, (struct sockaddr *)&it, &k); g.peer = it.sin_family == AF_INET && it.sin_addr.s_addr == a;
+    const S q = S("HEAD / HTTP/1.0\r\nHost: ") + host + "\r\n\r\n"; char b[64]{}; if (!g.r) { send(s, q.data(), q.size(), 0); struct pollfd p{s, POLLIN, 0}; poll(&p, 1, 10000); g.page = recv(s, b, 60, 0) > 8 && !strncmp(b, "HTTP/", 5); } close(s); return g;
+}
+int main() {
+    const u32 A = ip(203, 0, 113, 7), L = ip(192, 168, 1, 9); Six o; site_put(A, 1, {six_("2001:db8::1"), six_("2001:db8::2")}); say(is(A, "2001:db8::1"), "kept"); site_put(A, 1, {six_("2001:db8::5")}); say(is(A, "2001:db8::5"), "the same site has a new address"); site_put(A, 2, {six_("2001:db8::6"), six_("2001:db8::5")}); say(is(A, "2001:db8::5"), "another site at that place: what both have");
+    site_put(A, 3, {}); say(!site_get(A, o), "a third one without IPv6: none for all three"); site_put(A, 1, {six_("2001:db8::5")}); say(!site_get(A, o), "and it stays so"); site_put(L, 1, {six_("2001:db8::1")}); say(!site_get(L, o), "never for the PC's own network");
+    const u32 e = lookup("example.com"); for (int i = 0; i < 40 && !site_get(e, o); i++) usleep(50000); const SOCK t = ws().WSASocketW(23, 2, 0, nullptr, 0, 1); struct sockaddr_in6 w{}; w.sin6_family = 23; w.sin6_port = htons(53); w.sin6_addr.s6_addr[0] = 0x26; w.sin6_addr.s6_addr[1] = 6; w.sin6_addr.s6_addr[2] = 0x47; const bool v6 = !ws().connect(t, (Addr *)&w, sizeof w);
+    say(e && site_get(e, o), "the site's address was asked for beside the phone's question"); Got g; for (bool block : {true, false}) { g = page(e, "example.com", block); if (v6) say(!g.r && g.fam == 23 && g.page && g.peer, block ? "a page over IPv6, the phone sees IPv4" : "the same without waiting in connect()", g.ms); else puts("----- this PC has no IPv6"); }
+    site(e).mixed = 0; site_put(e, site(e).name, {six_("2001:db8::1")}); for (bool block : {true, false}) { g = page(e, "example.com", block); say(!g.r && g.fam == 2 && g.page && g.ms < 1500, "a dead IPv6 address: over IPv4 soon", g.ms); }
+    site(e).seq++; g = page(e, "example.com", false); say(!g.r && g.fam == 2 && g.page, "somebody died while writing: over IPv4", g.ms); site(e).seq++;
+    if (const u32 N = ip(203, 0, 113, 9); v6) { site_put(N, 9, {o}); g = page(N, "example.com", false); say(!g.r && g.fam == 23, "a dead IPv4 address and a good IPv6 one", g.ms); }
+    std::vector<std::thread> v; std::atomic<int> ok{0}; site_put(e, site(e).name, {o}); for (int i = 0; i < 12; i++) v.emplace_back([&] { if (page(e, "example.com", false).page) ok++; }); for (auto &x : v) x.join(); say(ok == 12, "twelve at once", ok);
+    printf("%d of %d right\n", g_n - g_bad, g_n); return !!g_bad;
+}

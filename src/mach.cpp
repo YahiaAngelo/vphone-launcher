@@ -30,6 +30,20 @@ i64 sem_wait(u32 n, const timespec *rel) {
         if (p->dead) { r = 37; break; } __atomic_add_fetch(&p->waiters, 1, 5); long q = futex_sleep(&p->seq, 0, rel ? &end : nullptr); if (q < 0 && errno == ETIMEDOUT) r = 49; __atomic_sub_fetch(&p->waiters, 1, 5); }
     put_back(p); return r;
 }
+
+// ---- linked signals (mach_eventlink): two ports, each with a count that only grows. Signalling one counts at the other, and waiting at one ends when its own count is past the number that the
+// waiter knows. iOS's sound service and the program that plays pass each piece of sound to and fro with them. Which thread belongs to a side is not checked. Answers hold the count, and the error in the top byte.
+constexpr u64 kCount = (1ull << 56) - 1; void link_end(Port *p);
+static Port *link_get(u32 n) { Locked l; Port *p = lookup(g_space, n, T_SEND); if (!p || p->kind != K_LINK) return nullptr; port_ref(p); return p; }
+static u64 link_signal(Port *p) { Locked l; Port *q = (Port *)p->kobj2; if (!p->kobj || !q) return 37; __atomic_add_fetch(&q->seq, 1, 5); const bool heard = __atomic_load_n(&q->waiters, 5); if (heard) futex_wake(&q->seq, 1 << 30); return heard ? 0 : 48; }      // 48: nobody was waiting
+u64 link_call(int nr, u64 name, u64 a, u64 b, u64 c, u64 d) {      // 496 signal(count), 497 wait(count, until, clock, option), 498 both: (count, signal's count, until, clock)
+    Port *p = link_get(name); if (!p) return 15ull << 56; u64 r = 0;
+    if (nr == 496) r = a ? 4 : link_signal(p); else {
+        if (nr == 498) r = b ? 4 : link_signal(p); const u64 until = nr == 498 ? c : b; const bool once = (nr == 498 ? 0 : d) & 1; if (r == 48) r = 0; timespec end; if (until) { const u64 now = mach_now(); end = after(until > now ? (until - now) * 125 / 3 : 0); }
+        while (!r) { const u32 v = __atomic_load_n(&p->seq, 5); if (!__atomic_load_n(&p->kobj, 5)) { r = 37; break; } if ((i32)(v - (u32)a) > 0) { a = v; break; } if (once) { r = 49; break; }
+            __atomic_add_fetch(&p->waiters, 1, 5); const long q = futex_sleep(&p->seq, v, until ? &end : nullptr); if (q < 0 && errno == ETIMEDOUT) r = 49; __atomic_sub_fetch(&p->waiters, 1, 5); } }
+    put_back(p); return r << 56 | (nr == 496 ? 0 : a & kCount);
+}
 u32 new_thread_port(u32 want) {                   // a thread's own port
     Locked l; Port *p = port_new(K_THREAD, (u64)g_space); p->kobj2 = syscall(SYS_gettid); if (!want) { u32 n = name_make_send(g_space, p); port_unref(p); return n; }
     p->srights++; g_space->names[want] = {p, T_SEND, 1}; g_space->byport[p] = want; return want;
@@ -139,6 +153,10 @@ static u32 kernel_rpc(Thread &t, u64 buf, Hdr h, Port *dest) {
     case 205: return give(SH->iomain);                                         // host_get_io_main
     case 1000: { timespec ts; clock_gettime(dest->kobj ? CLOCK_REALTIME : CLOCK_MONOTONIC, &ts); ret(0); *(u32 *)(m + 36) = ts.tv_sec; *(u32 *)(m + 40) = ts.tv_nsec; return 44; }   // clock_get_time
     case 3418: return port(sem_new(g_space, in[3]));                           // semaphore_create
+    case 4902: return ret(0);                                                  // mach_memory_entry_ownership: whose use it counts as
+    case 716200: { Locked l; Port *a = port_new(K_LINK, 1), *b = port_new(K_LINK, 1); a->kobj2 = (u64)b; b->kobj2 = (u64)a; *(u32 *)(m + 24) = 2; int i = 0; for (Port *p : {a, b}) { u32 *d = (u32 *)(m + 28 + 12 * i++); d[0] = name_make_send(g_space, p); d[1] = 0; d[2] = 17 << 16; } port_unref(a); port_unref(b); return 52 | 1u << 31; }      // mach_eventlink_create
+    case 716201: { Locked l; if (dest->kind != K_LINK) return ret(4); link_end(dest); return ret(0); }
+    case 716202: { Port *p = arg(); Drop pd{p}; return ret(dest->kind != K_LINK ? 4 : dest->kobj ? 0 : 37); } case 716203: return ret(dest->kind != K_LINK ? 4 : dest->kobj ? 0 : 37);   // which thread waits at it: taken as said
     case 3419: { Port *p = arg(); Locked l; if (p) { port_die(p); futex_wake(&p->seq); port_unref(p); } return ret(0); }
     case 3409: { u32 w = in[2]; if (w >= 16) return ret(4); return give(w == 1 ? T->task : w == 2 ? SH->host : w == 3 ? T->taskname : T->special[w]); }   // task_get_special_port
     case 3410: { Port *p = arg(); u32 w = *(u32 *)(m + 48); if (w >= 16) return ret(4); Locked l; if (T->special[w]) drop_right(T->special[w], MOVE_SEND); T->special[w] = p; return ret(0); }
@@ -164,8 +182,9 @@ static u32 kernel_rpc(Thread &t, u64 buf, Hdr h, Port *dest) {
     case 4807: { u64 a = untag(*(u64 *)&in[2]), n = *(u64 *)&in[4], b = untag(*(u64 *)&in[6]); if (Port *p; n >= 1 << 20 && !((a | b | n) & (kPage - 1)) && (p = own_view(a, n))) { const u64 from = view_block(a); const bool ok = same_bytes(a, from, n) && view(b, from, n, 3, p); { Locked l; port_unref(p); } if (ok) return ret(0); } if (T != g_space) return ret(5); return ret(os_peek((void *)b, a, n) == (ssize_t)n ? 0 : 1); }
     case 3201: { u32 ty = 0; Locked l; Entry *e = entry(T, in[2]); if (!e) return ret(15); ty = e->type; ret(0); *(u32 *)(m + 36) = ty; return 40; }
     case 3204: { extern i64 port_allocate(Space *, u32, u32 *); u32 n = 0; i64 k = port_allocate(T, in[2], &n); ret(k); *(u32 *)(m + 36) = n; return 40; }
-    case 3205: case 3206: case 3208: { extern i64 port_refs(Space *, u32, u32, i32); u32 n = in[2]; if (h.id == 3205) { Locked l; Entry *e = entry(T, n); if (!e) return ret(15); } return ret(h.id == 3208 ? port_refs(T, n, in[3], in[4]) : port_refs(T, n, h.id == 3206 ? 9 : 1, -1)); }
-    case 3207: { Locked l; Entry *e = entry(T, in[2]); u32 w = in[3]; if (!e) return ret(15); u32 r = e->type & (1u << (w + 16)) ? (w == 1 || w == 3 || w == 2 ? 1 : e->urefs) : 0; ret(0); *(u32 *)(m + 36) = r; return 40; }
+    case 3205: case 3206: case 3208: { extern i64 port_refs(Space *, u32, u32, i32); u32 n = in[2]; if (h.id == 3205 && n && n != ~0u) { Locked l; Entry *e = entry(T, n); if (!e) return ret(15); } return ret(h.id == 3208 ? port_refs(T, n, in[3], in[4]) : port_refs(T, n, h.id == 3206 || !n || n == ~0u ? 9 : 1, -1)); }
+    case 3207: { if ((!in[2] || in[2] == ~0u) && (in[3] == 0 || in[3] == 2)) { ret(0); *(u32 *)(m + 36) = 1; return 40; }      // no port, or one that has died, counts as one: WebKit's GPU program ends itself otherwise
+        Locked l; Entry *e = entry(T, in[2]); u32 w = in[3]; if (!e) return ret(15); u32 r = e->type & (1u << (w + 16)) ? (w == 1 || w == 3 || w == 2 ? 1 : e->urefs) : 0; ret(0); *(u32 *)(m + 36) = r; return 40; }
     case 3214: { Port *p = arg(); Locked l; if (p) { if (m[28 + 10] == MOVE_RECV) name_recv(T, p, *(u32 *)(m + 48)); else name_of_send(T, p); } return ret(0); }
     case 3215: { u32 d = in[3]; Port *p; Locked l; int k = copyin(T, in[2], d, &p); if (k) return ret(k); if (!p) return port(0); u32 od = d == MOVE_RECV ? 16 : d == MOVE_SONCE || d == MAKE_SONCE ? 18 : 17; return port(od == 16 ? name_recv(g_space, p) : od == 18 ? name_sonce(g_space, p) : name_of_send(g_space, p), od); }
     case 3218: case 3236: case 3210: case 3216: return ret(0);
@@ -180,11 +199,13 @@ static u32 kernel_rpc(Thread &t, u64 buf, Hdr h, Port *dest) {
         u32 v[130]; const u32 n = thread_words(tid, in[2], v); if (!n) return ret(4); return info(in[3], v, n); } if (h.id == 3603) return ret(5); return ret(0);
     case 3607: case 3608: case 3609: case 3613: case 3616: case 3624: case 3626: return ret(0);
     case 3610: return port(0);
-    case 3617: { u32 *k = dest->sched; const u32 n = in[3]; Locked l; if (in[2] == 1) k[0] = !n || in[4] ? 0 : 1; else if (in[2] == 2 && n >= 4) { k[0] = 2; memcpy(k + 1, in + 4, 16); } else if (in[2] == 3 && n) k[5] = in[4]; return ret(0); }   // thread_policy_set: kept for thread_policy_get
+    case 3617: { u32 *k = dest->sched; const u32 n = in[3]; Locked l; const bool was = k[0] == 2; struct Tell { Port *p; bool was; ~Tell() { if (p->kind == K_THREAD && p->kobj2 && (p->sched[0] == 2) != was) os_urgent(p->kobj2, !was); } } tell{dest, was}; if (in[2] == 1) k[0] = !n || in[4] ? 0 : 1; else if (in[2] == 2 && n >= 4) { k[0] = 2; memcpy(k + 1, in + 4, 16); } else if (in[2] == 3 && n) k[5] = in[4]; return ret(0); }   // thread_policy_set: kept for thread_policy_get, and a real-time thread goes first
     case 3618: { u32 v[4] = {0}, n = 1, def = in[4]; { Locked l; const u32 *k = dest->sched; if (in[2] == 1) { if (!def && k[0] == 2) def = 1; v[0] = def || !k[0]; }
             else if (in[2] == 2) { n = 4; if (!def && k[0] == 2) memcpy(v, k + 1, 16); else { def = 1; v[1] = 120000; v[2] = 240000; v[3] = 1; } } else if (in[2] == 3) v[0] = def ? 0 : k[5]; else return ret(in[2] == 4 ? 46 : 4); }
         if (in[3] < n) return ret(4); const u32 z = info(in[3], v, n); *(u32 *)(m + z) = def; return z + 4; }
-    case 3612: { u32 v[12]{}; if (in[2] == 4) { *(u64 *)v = dest->kobj2; *(u64 *)(v + 2) = 0; return info(in[3], v, 6); } if (in[2] == 3) { v[4] = 1; v[6] = 1; return info(in[3], v, 10); } return ret(5); }
+    case 3612: { u32 v[12]{}; if (in[2] == 4) { *(u64 *)v = dest->kobj2; *(u64 *)(v + 2) = 0; return info(in[3], v, 6); } u32 k[6]; { Locked l; memcpy(k, dest->sched, sizeof k); } const bool fixed = k[0]; if (in[2] == 3) { v[4] = 1; v[5] = fixed ? 2 : 1; v[6] = 1; return info(in[3], v, 10); }
+        if (in[2] == 10 || in[2] == 11) { if (fixed != (in[2] == 11)) return ret(46); const u32 base = std::clamp(31 + (i32)k[5], 0, 63); v[0] = 63; v[1] = base; v[2] = fixed ? 10 : base; return info(in[3], v, 5); }      // time-sharing or fixed: priorities. The software H.264 decoder starts no thread without them
+        return ret(5); }
     case 3625: return port(0);
     case 3402: return ret(5);
     case 219: case 217: {   // host_statistics64 / host_statistics
@@ -281,7 +302,7 @@ i64 port_allocate(Space *s, u32 right, u32 *out) {
 }
 static void set_remove(Port *set, Port *p) { std::erase(set->members, p); std::erase(p->sets, set); port_unref(p); port_unref(set); }
 i64 port_refs(Space *s, u32 n, u32 right, i32 delta) {   // right 9: whichever user reference it holds (deallocate)
-    Locked l; if (n == 0 || n == ~0u) return right == 9 ? 0 : 15; Entry *e = entry(s, n); if (!e) return 15; if (!delta) return 0; Port *p = e->p;
+    Locked l; if (n == 0 || n == ~0u) return right == 9 || right == 0 || right == 2 ? 0 : 15; Entry *e = entry(s, n); if (!e) return 15; if (!delta) return 0; Port *p = e->p;
     if (right == 9) right = e->type & T_SEND ? 0 : e->type & T_SONCE ? 2 : e->type & T_DEAD ? 4 : 9;
     if (right == 0 && e->type == T_DEAD) right = 4;
     switch (right) {

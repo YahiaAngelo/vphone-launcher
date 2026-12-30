@@ -24,7 +24,7 @@ using ShFree = std::map<u64, u64, std::less<u64>, ShAlloc<std::pair<const u64, u
 template <class T, class... A> T *sh_new(A &&...a) { return new (sh_alloc(sizeof(T))) T(std::forward<A>(a)...); }
 template <class T> void sh_delete(T *p) { p->~T(); sh_free(p); }
 
-enum Kind : u32 { K_PORT, K_SET, K_TASK, K_TASKNAME, K_THREAD, K_HOST, K_CLOCK, K_SEM, K_MEM, K_VOUCHER, K_TIMER, K_IOMAIN, K_IOOBJ, K_OTHER };
+enum Kind : u32 { K_PORT, K_SET, K_TASK, K_TASKNAME, K_THREAD, K_HOST, K_CLOCK, K_SEM, K_MEM, K_VOUCHER, K_TIMER, K_IOMAIN, K_IOOBJ, K_OTHER, K_LINK };
 enum : u32 { T_SEND = 1 << 16, T_RECV = 1 << 17, T_SONCE = 1 << 18, T_SET = 1 << 19, T_DEAD = 1 << 20 };
 enum : u32 { MOVE_RECV = 16, MOVE_SEND = 17, MOVE_SONCE = 18, COPY_SEND = 19, MAKE_SEND = 20, MAKE_SONCE = 21 };
 struct Port; struct Space;

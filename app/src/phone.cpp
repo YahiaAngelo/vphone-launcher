@@ -64,6 +64,7 @@ void Phone::watch() {
 void Phone::look(bool apps_too) {
     bool news = false; const QJsonObject j = QJsonDocument::fromJson(contents(dir + "/device.json")).object();
     if (const QString n = j["name"].toString(), s = j["model"].toString() + ", " + os_of(j["model"].toString()) + " " + j["ios"].toString(); !n.isEmpty() && (n != name || s != system)) { name = n; system = s; news = true; }
+    if (const bool s = j.contains("slim"); s != slim) { slim = s; news = true; }
     if (const int x = j["width"].toInt(), y = j["height"].toInt(); x && y && (x != wide || y != tall)) { wide = x; tall = y; machine = j["machine"].toString(); corner = j["corner"].toDouble(0.055); island = j["island"].toInt(); news = true; }
     if (boot && region_owner(boot->path) != boot->pid) { boot.reset(); watch(); emit frame(); news = true; }
     if (!boot && (boot = Boot::open(dir))) { watch(); emit frame(); news = true; }
@@ -179,7 +180,7 @@ void Phones::ios(const QStringList &args, std::function<void(const QString &)> d
     working = true; copied = -1; emit workingChanged(); QProcess *p = command(this, args); auto all = std::make_shared<QByteArray>();
     connect(p, &QProcess::readyRead, this, [this, p, all] { while (p->canReadLine()) { const QByteArray l = p->readLine(); static const QRegularExpression pc("^  .*: (\\d+) %\\s*$"); if (const auto m = pc.match(QString::fromUtf8(l)); m.hasMatch()) { copied = m.captured(1).toInt(); emit workingChanged(); } else *all += l; } });
     connect(p, &QProcess::finished, this, [this, p, done, all](int code, QProcess::ExitStatus) { working = false; copied = -1; emit workingChanged(); const QByteArray o = *all + p->readAll(); p->deleteLater(); look(); if (code) emit problem(reason(o)); else if (done) done(QString::fromUtf8(o)); }); p->start(); }
-void Phones::create(const QString &name, const QString &from, const QString &model, const QString &version) { QStringList a{"create", name}; if (!from.isEmpty()) a << "--from" << from; else if (!model.isEmpty()) { a << "--model" << model; if (!version.isEmpty()) a << "--ios" << version; } ios(a, [this](const QString &o) { static const QRegularExpression r("-d (\\S+) start"); emit made(r.match(o).captured(1)); }); }
+void Phones::create(const QString &name, const QString &from, const QString &model, const QString &version, bool slim) { QStringList a{"create", name}; if (slim) a << "--slim"; if (!from.isEmpty()) a << "--from" << from; else if (!model.isEmpty()) { a << "--model" << model; if (!version.isEmpty()) a << "--ios" << version; } ios(a, [this](const QString &o) { static const QRegularExpression r("-d (\\S+) start"); emit made(r.match(o).captured(1)); }); }
 void Phones::remove(Phone *p) { if (p) ios({"delete", p->id, "--yes"}, {}); }
 QString Phones::free(const QString &name) const { QString n = name; for (int i = 2;; i++) { bool used = false; for (Phone *p : list) used |= p->name.compare(n, Qt::CaseInsensitive) == 0; if (!used) return n; n = name + " " + QString::number(i); } }
 

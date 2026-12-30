@@ -1,6 +1,6 @@
 #!/bin/bash
 # tools/build.sh NAME: builds tools/NAME/NAME.c for the phone (no SDK), to build/NAME/NAME
-cd ~/ios-native/tools/$1; B=~/ios-native/build/$1; mkdir -p $B
+R=$(cd "$(dirname "$(realpath "$0")")/.." && pwd); cd "$R/tools/$1" || exit 1; B=$R/build/$1; mkdir -p "$B"
 python3 -I - $1 $B <<'P'
 import re,sys
 s=open(sys.argv[1]+'.c').read(); B=sys.argv[2]+'/'

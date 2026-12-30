@@ -3,7 +3,8 @@
 // - Inside the phone, 127.0.0.1 is an address of the phone's own in 127.0.0.0/8 (home(1); ::1 is home(6)), and whatever is bound is bound there.
 //   A service of the PC's that listens on every address would answer on the phone's too, so nothing is sent inside unless a socket is bound at exactly that address (taken()).
 //   Which of the two a socket is, is decided when it connects or sends; one that was bound before and goes out then gets a new Windows socket.
-// - There is no IPv6 beyond the phone, as on Linux: IPv6 sockets are IPv4 ones underneath.
+// - There is no IPv6 beyond the phone, as on Linux: IPv6 sockets are IPv4 ones underneath. But when the phone connects to a site that has an IPv6 address too, the PC goes there over IPv6 first,
+//   as its browsers do, and over IPv4 if that is not there within 250 ms (race()). The phone sees the IPv4 address in both cases. IOSRUN_IPV6=0: never.
 // - DHCP and ARP, with which iOS makes sure of its network, are answered here (wire()).
 // Windows' functions are asked for by name: socket() and the others are Linux's in this folder.
 #include "win.h"
@@ -52,27 +53,69 @@ enum Way { INSIDE, OUTSIDE, NOWHERE }; static Way way(File &f, End e, bool loop6
     if (h >> 8 == 0x0a0002) { why = EHOSTUNREACH; return (h & 255) == 255 ? why = 0, NOWHERE : NOWHERE; } to = real(e.a, e.port); return OUTSIDE;
 }
 
+// ---- the IPv6 addresses of the sites that the phone asks for. The program that asks (mDNSResponder) is not the one that connects, so they lie in memory that all of the phone's programs see.
+struct Six { u8 a[16]; }; struct Site { std::atomic<u32> seq; u32 v4, n, mixed; u64 name, at; Six six[4]; }; static constexpr u32 kSites = 1024;      // seq: odd while it is written. mixed: several names are at this address; then only what all of them have
+static Site *sites() {
+    static Site *const t = [] { const char *q = getenv("IOSRUN_IPV6"); if ((q && *q == '0') || !internet()) return (Site *)nullptr; char n[64]; sprintf(n, "Local\\iosrun-sites-%lu", GetProcessId(posix_root())); const HANDLE h = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, kSites * sizeof(Site), n); return h ? (Site *)MapViewOfFile(h, FILE_MAP_WRITE, 0, 0, 0) : nullptr; }(); return t;
+}
+static Site &site(u32 v4) { return sites()[(v4 * 2654435761u) >> 22]; } static constexpr u64 kHour = 3600000;
+static bool near_by(u32 v4) { const u32 h = ntohl(v4); return h >> 24 == 10 || h >> 24 == 127 || h >> 20 == 0xac1 || h >> 16 == 0xc0a8 || h >> 16 == 0xa9fe || h >> 22 == 0x191; }       // of the PC's own network: left as it is
+static void site_put(u32 v4, u64 name, const std::vector<Six> &six) {
+    if (near_by(v4)) return; Site &s = site(v4); u32 q = s.seq; if (q & 1 || !s.seq.compare_exchange_strong(q, q + 1)) return; const u64 t = GetTickCount64();
+    if (s.v4 != v4 || t - s.at > kHour || (s.name == name && !s.mixed)) { s.v4 = v4; s.name = name; s.mixed = 0; s.at = t; s.n = 0; for (auto &x : six) if (s.n < 4) s.six[s.n++] = x; }
+    else { s.mixed = 1; u32 k = 0; for (u32 i = 0; i < s.n; i++) for (auto &x : six) if (!memcmp(&x, &s.six[i], 16)) { s.six[k++] = x; break; } s.n = k; } s.seq = q + 2;
+}
+static bool site_get(u32 v4, Six &o) { if (!sites()) return false; Site &s = site(v4); const u32 q = s.seq.load(std::memory_order_acquire); if (q & 1) return false; const bool ok = s.v4 == v4 && s.n && s.n <= 4 && GetTickCount64() - s.at <= kHour; o = s.six[0]; std::atomic_thread_fence(std::memory_order_acquire); return ok && s.seq == q; }
+struct Asked { bool done = false; std::vector<Six> six; std::vector<u32> v4; u64 at = 0; }; static std::mutex g_askmu; static std::map<S, Asked> &g_asked = *new std::map<S, Asked>;
+static u64 name_id(const S &n) { u64 h = 14695981039346656037ull; for (const char c : n) h = (h ^ (u8)c) * 1099511628211ull; return h; }
+static S question(const u8 *p, size_t n, u32 &type, size_t &end) { S o; size_t i = 12; if (n < 17 || p[4] || p[5] != 1) return {}; while (i < n && p[i]) { const u8 k = p[i]; if (k > 63 || i + 1 + k >= n) return {}; if (!o.empty()) o += '.'; for (u8 j = 0; j < k; j++) o += (char)tolower(p[i + 1 + j]); i += 1 + k; } if (i + 5 > n) return {}; type = p[i + 1] << 8 | p[i + 2]; end = i + 5; return o; }
+static DWORD WINAPI ask_six(void *q) {                                                         // asks Windows, which answers from what it knows already or from its own name server
+    const std::unique_ptr<S> name((S *)q); struct Rec { Rec *next; char *name; WORD type, len; DWORD flags, ttl, x; union { Six six; char *s[4]; }; }; using Ask = LONG(WINAPI *)(const char *, WORD, DWORD, void *, Rec **, void *); using Drop = void(WINAPI *)(Rec *, int); static const HMODULE lib = LoadLibraryW(L"dnsapi.dll"); static const Ask ask = (Ask)(void *)GetProcAddress(lib, "DnsQuery_UTF8"); static const Drop drop = (Drop)(void *)GetProcAddress(lib, "DnsRecordListFree");
+    std::vector<Six> v; Rec *r = nullptr; if (ask && !ask(name->c_str(), 28, 0, nullptr, &r, nullptr)) for (const Rec *i = r; i; i = i->next) if (i->type == 28 && (i->six.a[0] & 0xe0) == 0x20) v.push_back(i->six); if (r && drop) drop(r, 1);      // only addresses of the internet, 2000::/3
+    std::lock_guard l(g_askmu); Asked &a = g_asked[*name]; a.done = true; a.six = v; for (const u32 x : a.v4) site_put(x, name_id(*name), v); a.v4.clear(); return 0;
+}
+static void names_sent(const u8 *p, size_t n) {
+    u32 type; size_t end; if (!sites() || n < 17 || p[2] & 0x80) return; const S name = question(p, n, type, end); if (name.empty() || type != 1) return; { std::lock_guard l(g_askmu); if (g_asked.size() > 500) std::erase_if(g_asked, [](auto &x) { return x.second.done; }); Asked &a = g_asked[name]; const u64 t = GetTickCount64(); if (a.at && (!a.done || t - a.at < 2000)) return; a = {}; a.at = t; }
+    if (const HANDLE h = CreateThread(nullptr, 262144, ask_six, new S(name), STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr)) CloseHandle(h);
+}
+static void names_came(const u8 *p, size_t n) {
+    u32 type; size_t i; if (!sites() || n < 17 || !(p[2] & 0x80)) return; const S name = question(p, n, type, i); if (name.empty() || type != 1) return; std::vector<u32> v4; for (int k = p[6] << 8 | p[7]; k-- && i < n;) { while (i < n && p[i] && p[i] < 192) i += 1 + p[i]; i += i < n && p[i] ? 2 : 1; if (i + 10 > n) break; const u32 t = p[i] << 8 | p[i + 1], z = p[i + 8] << 8 | p[i + 9]; i += 10; if (i + z > n) break; if (t == 1 && z == 4) { u32 a; memcpy(&a, p + i, 4); v4.push_back(a); } i += z; }
+    std::lock_guard l(g_askmu); const auto a = g_asked.find(name); if (a == g_asked.end()) return; if (a->second.done) for (const u32 x : v4) site_put(x, name_id(name), a->second.six); else a->second.v4 = v4;
+}
+
 // ---- the Windows socket
 static void settle(File &f, SOCK s) { ULONG one = 1; ws().ioctlsocket(s, 0x8004667e, &one); if (f.type == SOCK_DGRAM) { DWORD off = 0, k; ws().WSAIoctl(s, 0x9800000c, &off, 4, nullptr, 0, &k, nullptr, nullptr); } auto on = [&](u32 bit, int level, int o) { const int v = 1; if (f.left & bit) ws().setsockopt(s, level, o, (const char *)&v, 4); }; on(NODELAY, 6, 1); on(ALIVE, 0xffff, 8); on(REUSE, 0xffff, 4); if (f.type == SOCK_DGRAM) { const int v = 1; ws().setsockopt(s, 0xffff, 0x20, (const char *)&v, 4); } }   // 0x9800000c: a datagram that nobody took is no error of the next read
-static SOCK fresh(File &f) { const SOCK s = ws().WSASocketW(2, f.type == SOCK_STREAM ? 1 : 2, 0, nullptr, 0, 0x81); if (s != ~(SOCK)0) settle(f, s); return s; }
+static SOCK fresh(File &f, int fam = 2) { const SOCK s = ws().WSASocketW(fam, f.type == SOCK_STREAM ? 1 : 2, 0, nullptr, 0, 0x81); if (s != ~(SOCK)0) settle(f, s); return s; }
 static HANDLE news(File &f) { std::lock_guard l(f.mu); if (!f.h2) { f.h2 = CreateEventW(nullptr, TRUE, FALSE, nullptr); if (f.fam != AF_PACKET) { settle(f, (SOCK)f.h); ws().WSAEventSelect((SOCK)f.h, f.h2, 0x3b); } } return f.h2; }      // read, write, accept, connect, close. A socket that came from another process gets ours now
 static int renew(File &f) { const SOCK s = fresh(f); if (s == ~(SOCK)0) return bad(err()); std::lock_guard l(f.mu); const SOCK old = (SOCK)f.h; f.h = (HANDLE)s; if (f.h2) ws().WSAEventSelect(s, f.h2, 0x3b); f.left &= ~(HOME | BOUND); ws().closesocket(old); return 0; }
 void inet_close(HANDLE h) { ws().closesocket((SOCK)h); }
 static u16 port_of(File &f);
 static int home_bind(File &f, u16 port, bool loop6) { const Addr a = real(home(loop6 ? 6 : 1), port); if (ws().bind((SOCK)f.h, &a, sizeof a)) return bad(err()); f.left |= HOME; return 0; }
 static int inward(File &f) { return f.left & HOME ? 0 : port_of(f) && renew(f) ? -1 : home_bind(f, 0, false); }      // a datagram socket that sends inside must be found there by the answer
-static u16 port_of(File &f) { Addr a{}; int n = sizeof a; return ws().getsockname((SOCK)f.h, &a, &n) ? 0 : a.sin_port; }
+static u16 port_of(File &f) { struct sockaddr_in6 b{}; auto &a = (Addr &)b; int n = sizeof b; return ws().getsockname((SOCK)f.h, &a, &n) ? 0 : a.sin_port; }
 static int fault(File &f) { int e = 0, n = 4; ws().getsockopt((SOCK)f.h, 0xffff, 0x1007, (char *)&e, &n); if (e) f.err = err(e); return f.err; }
+// A connection that is tried over IPv6 (f.h) and, after 250 ms or when that fails, over IPv4 too (f.alt): the first that is there becomes the socket. False: neither is yet
+static constexpr SOCK kNo = ~(SOCK)0;
+static bool race_start(File &f, const Addr &to) {
+    Six six; if (!site_get(to.sin_addr.s_addr, six)) return false; const SOCK s = fresh(f, 23); if (s == kNo) return false; struct sockaddr_in6 a{}; a.sin6_family = 23; a.sin6_port = to.sin_port; memcpy(&a.sin6_addr, &six, 16);
+    ws().WSAEventSelect(s, f.h2, 0x3b); if (ws().connect(s, (const Addr *)&a, sizeof a) && GetLastError() != 10035) { ws().closesocket(s); return false; } std::lock_guard l(f.mu); ws().closesocket((SOCK)f.h); f.h = (HANDLE)s; f.left &= ~(HOME | BOUND); f.other = to.sin_addr.s_addr; f.port = to.sin_port; f.since = GetTickCount64(); return true;
+}
+static bool race(File &f) {
+    std::lock_guard l(f.mu); if (!f.other) return true; auto is = [](HANDLE h) { Poll p{(SOCK)h, 0x10, 0}; ws().WSAPoll(&p, 1, 0); return p.revents & 1 || (p.revents & 2 && !(p.revents & 0x10)) ? -1 : p.revents & 0x10 ? 1 : 0; }; auto shut = [&](HANDLE &h) { if (h != INVALID_HANDLE_VALUE) ws().closesocket((SOCK)h); h = INVALID_HANDLE_VALUE; };
+    const int a = is(f.h); if (a > 0) { shut(f.alt); f.other = 0; return true; } const bool second = f.alt != INVALID_HANDLE_VALUE;
+    if (!second && (a < 0 || GetTickCount64() - f.since >= 250)) { const SOCK s = fresh(f); if (s != kNo) { const Addr to = real(f.other, f.port); ws().WSAEventSelect(s, f.h2, 0x3b); if (ws().connect(s, &to, sizeof to) && GetLastError() != 10035) { if (a >= 0) { ws().closesocket(s); f.other = 0; return true; } } f.alt = (HANDLE)s; } else if (a < 0) { f.other = 0; return true; } }
+    if (f.alt == INVALID_HANDLE_VALUE) return false; const int b = is(f.alt); if (b > 0 || a < 0) { shut(f.h); f.h = f.alt; f.alt = INVALID_HANDLE_VALUE; f.other = 0; return true; } if (b < 0) { shut(f.alt); f.other = 0; return true; } return false;      // what is left goes on alone
+}
 // What is ready, as Linux' poll says it
 static short level(File &f) {
     if (f.fam == AF_PACKET) { std::lock_guard l(f.mu); return (short)((f.packets.empty() ? 0 : POLLIN) | POLLOUT); } if (f.type == SOCK_STREAM && !(f.left & (STARTED | LISTENS))) return f.err ? POLLIN | POLLOUT | POLLERR | POLLHUP : POLLOUT | POLLHUP;
-    Poll p{(SOCK)f.h, 0x110, 0}; ws().WSAPoll(&p, 1, 0); const bool in = p.revents & 0x100, out = p.revents & 0x10, bad_ = p.revents & 1, over = p.revents & 2; if (f.left & LISTENS) return in ? POLLIN : 0; if (f.type != SOCK_STREAM) return (short)((in ? POLLIN : 0) | (out ? POLLOUT : 0));
+    if (f.other && !race(f)) return 0; Poll p{(SOCK)f.h, 0x110, 0}; ws().WSAPoll(&p, 1, 0); const bool in = p.revents & 0x100, out = p.revents & 0x10, bad_ = p.revents & 1, over = p.revents & 2; if (f.left & LISTENS) return in ? POLLIN : 0; if (f.type != SOCK_STREAM) return (short)((in ? POLLIN : 0) | (out ? POLLOUT : 0));
     if (!(f.left & UP)) { if (bad_ || (over && !out)) { fault(f); if (!f.err) f.err = ECONNREFUSED; f.left &= ~STARTED; return POLLIN | POLLOUT | POLLERR | POLLHUP; } if (!out) return 0; f.left |= UP; }
     short r = out && !f.shut ? POLLOUT : 0; if (f.shut) r |= POLLOUT; if (in || over || f.eof) { char c; Buf b{1, &c}; DWORD k = 0, fl = 2; const int x = f.eof ? 0 : ws().WSARecvFrom((SOCK)f.h, &b, 1, &k, &fl, nullptr, nullptr, nullptr, nullptr); const int e = x ? GetLastError() : 0; if (!x && k) r |= POLLIN; else if (!x) { f.eof = true; r |= POLLIN | POLLRDHUP | (f.shut ? POLLHUP : 0); } else if (e != 10035) { f.err = err(e); r |= POLLIN | POLLOUT | POLLRDHUP | POLLERR | POLLHUP; } } return r;
 }
 short inet_ready(File &f, short want) { return level(f) & (want | POLLHUP | POLLERR); }
 // For epoll: rings when something has changed. Ask what is ready after this, not before. ms: look again after so long all the same
-HANDLE inet_bell(File &f, bool out, int &ms) { const HANDLE h = news(f); ResetEvent(h); ms = out && f.left & UP ? 5 : 100; return h; }
+HANDLE inet_bell(File &f, bool out, int &ms) { const HANDLE h = news(f); ResetEvent(h); ms = out && f.left & UP ? 5 : f.other ? 50 : 100; return h; }
 static int await(File &f, short want, int ms) { const i64 end = posix_now() + ms * 1000000ll; for (;;) { const HANDLE h = news(f); ResetEvent(h); if (inet_ready(f, want)) return 0; const i64 t = posix_now(); if (ms > 0 && t >= end) return bad(EAGAIN); const i64 till = t + (want & POLLOUT ? 10 : 100) * 1000000ll; if (posix_wait_till(h, ms > 0 ? std::min(till, end) : till) == WAIT_IO_COMPLETION) return bad(EINTR); } }
 
 // ---- the wire: what the phone sends to everyone on its network. DHCP goes on as a letter from the router to port 68 inside the phone; ARP answers wait at the packet socket that asked.
@@ -105,7 +148,7 @@ int inet_connect(File &f, const struct sockaddr *a, socklen_t n) {
     if (a->sa_family == 0 && f.type == SOCK_DGRAM) { f.peer.clear(); f.left &= ~(STARTED | UP | INWARD | INWARD6); return renew(f); } End e; bool l6; Addr to; int why; if (const int x = take(a, n, e, l6)) return bad(x); if (f.left & LISTENS) return bad(EISCONN); if (f.type == SOCK_STREAM && f.left & STARTED) { level(f); if (f.left & UP) return bad(EISCONN); if (f.left & STARTED) return bad(EALREADY); return bad(fault(f)); }
     const Way w = way(f, e, l6, to, why); if (w == NOWHERE) return bad(why ? why : ENETUNREACH); if ((w == OUTSIDE && f.left & HOME) || (f.type == SOCK_STREAM && f.err)) { if (renew(f)) return -1; } f.err = 0; news(f);
     if (w == INSIDE) { if (f.type == SOCK_STREAM) { if (!taken(true, to)) return bad(ECONNREFUSED); } else if (inward(f)) return -1; } f.left &= ~(INWARD | INWARD6); if (w == INSIDE && f.type != SOCK_STREAM) f.left |= to.sin_addr.s_addr == home(6) ? INWARD6 : INWARD;
-    if (ws().connect((SOCK)f.h, &to, sizeof to) && GetLastError() != 10035) return bad(err()); f.left |= STARTED; f.peer = text(e); if (f.type != SOCK_STREAM) { f.left |= UP; return 0; }
+    if (!(w == OUTSIDE && f.type == SOCK_STREAM && race_start(f, to)) && ws().connect((SOCK)f.h, &to, sizeof to) && GetLastError() != 10035) return bad(err()); f.left |= STARTED; f.peer = text(e); if (f.type != SOCK_STREAM) { f.left |= UP; return 0; }
     if (f.fl & O_NONBLOCK) { const short r = level(f); if (f.left & UP) return 0; if (r & POLLERR) { const int x = f.err; f.err = 0; return bad(x); } return bad(EINPROGRESS); } for (;;) { if (await(f, POLLOUT, f.sto)) { if (errno == EAGAIN) errno = EINPROGRESS; return -1; } if (f.left & UP) return 0; const int x = f.err; f.err = 0; return bad(x ? x : ECONNREFUSED); }
 }
 int inet_shutdown(File &f, int how) { if (f.type == SOCK_STREAM && !(f.left & UP)) { level(f); if (!(f.left & UP)) return bad(ENOTCONN); } if (ws().shutdown((SOCK)f.h, how) && err() != ENOTCONN) return bad(err()); if (how != SHUT_RD) f.shut = true; if (how != SHUT_WR) f.eof = true; if (f.h2) SetEvent(f.h2); return 0; }
@@ -118,7 +161,7 @@ i64 inet_send(File &f, const struct iovec *v, size_t vn, int fl, const struct so
     if (f.fam == AF_PACKET) { wire(f, whole(), n); return n; } const bool wait = !(f.fl & O_NONBLOCK || fl & MSG_DONTWAIT); Addr to; bool named = false; if (f.type == SOCK_STREAM) { if (!(f.left & UP)) { level(f); if (!(f.left & UP)) { if (f.left & STARTED) { if (!wait) return bad(EAGAIN); if (await(f, POLLOUT, f.sto)) return -1; } if (!(f.left & UP)) { const int e = f.err; f.err = 0; return bad(e ? e : EPIPE); } } } if (f.shut) return bad(EPIPE); if (!n) return 0; }
     else if (a) { End e; bool l6; int why; if (const int x = take(a, an, e, l6)) return bad(x); if (e.port == htons(67) && (e.a == kRouter || e.a == ~0u)) { dhcp(whole(), n); return n; } const Way w = way(f, e, l6, to, why); if (w == NOWHERE) return why ? bad(why) : (i64)n; if (w == OUTSIDE && f.left & HOME && renew(f)) return -1; if (w == INSIDE) { if (inward(f)) return -1; if (!taken(false, to)) return n; } named = true; }
     else if (!(f.left & UP)) return bad(EDESTADDRREQ); else if (f.left & (INWARD | INWARD6) && !taken(false, real(home(f.left & INWARD6 ? 6 : 1), end_of(f.peer).port))) return bad(ECONNREFUSED);
-    if (b.empty()) b.push_back({0, (char *)&n});
+    if (f.type != SOCK_STREAM && f.left & NAMES) names_sent(whole(), n); if (b.empty()) b.push_back({0, (char *)&n});
     for (;;) { DWORD k = 0; if (!ws().WSASendTo((SOCK)f.h, b.data(), (DWORD)b.size(), &k, fl & MSG_OOB ? 1 : 0, named ? &to : nullptr, named ? sizeof to : 0, nullptr, nullptr)) return k; const int e = err(); if (e != EAGAIN) return bad(f.type != SOCK_STREAM && e == ECONNRESET ? ECONNREFUSED : e == ENOTCONN ? EPIPE : e); if (!wait) return bad(EAGAIN); if (await(f, POLLOUT, f.sto)) return -1; }
 }
 i64 inet_recv(File &f, const struct iovec *v, size_t vn, int fl, struct sockaddr *a, socklen_t *an, int *flags, End *from) {
@@ -126,7 +169,7 @@ i64 inet_recv(File &f, const struct iovec *v, size_t vn, int fl, struct sockaddr
     if (f.fam == AF_PACKET) for (;;) { { std::unique_lock l(f.mu); if (!f.packets.empty()) { const S p = f.packets.front(); if (!(fl & MSG_PEEK)) f.packets.erase(f.packets.begin()); l.unlock(); size_t at = 0; for (auto &x : b) { const size_t k = std::min<size_t>(x.len, p.size() - at); memcpy(x.buf, p.data() + at, k); at += k; } return fl & MSG_TRUNC ? p.size() : at; } } if (!wait) return bad(EAGAIN); if (await(f, POLLIN, f.rto)) return -1; }
     if (stream && !(f.left & UP)) { level(f); if (!(f.left & UP)) { if (f.err) { const int e = f.err; f.err = 0; return bad(e); } if (!(f.left & STARTED)) return bad(ENOTCONN); } } if (stream && (f.eof || !n)) return 0; if (b.empty()) b.push_back({0, (char *)&n}); size_t done = 0;
     for (;;) { DWORD k = 0, g = (fl & MSG_PEEK ? 2 : 0) | (fl & MSG_OOB ? 1 : 0); Addr r{}; int z = sizeof r; const int x = ws().WSARecvFrom((SOCK)f.h, b.data(), (DWORD)b.size(), &k, &g, stream ? nullptr : &r, stream ? nullptr : &z, nullptr, nullptr), e = x ? GetLastError() : 0;
-        if (!x || e == 10040) { if (stream && !k) { f.eof = !(fl & MSG_PEEK) || f.eof; return done; } done += k; if (e == 10040) { done = n; if (flags) *flags |= MSG_TRUNC; } if (!stream) { const End s = seen(f, r); if (from) *from = s; give(f, s, a, an); return done; } if (an) *an = 0; if (!(fl & MSG_WAITALL) || fl & MSG_PEEK || done >= n) return done; while (k) { const ULONG c = std::min<ULONG>(k, b[0].len); b[0].len -= c; b[0].buf += c; k -= c; if (!b[0].len) b.erase(b.begin()); } continue; }
+        if (!x || e == 10040) { if (stream && !k) { f.eof = !(fl & MSG_PEEK) || f.eof; return done; } done += k; if (e == 10040) { done = n; if (flags) *flags |= MSG_TRUNC; } if (!stream) { if (f.left & NAMES && !b.empty()) { S d; size_t m = std::min<size_t>(k, n); for (auto &x : b) { const size_t z = std::min<size_t>(x.len, m - d.size()); d.append(x.buf, z); } names_came((const u8 *)d.data(), d.size()); } const End s = seen(f, r); if (from) *from = s; give(f, s, a, an); return done; } if (an) *an = 0; if (!(fl & MSG_WAITALL) || fl & MSG_PEEK || done >= n) return done; while (k) { const ULONG c = std::min<ULONG>(k, b[0].len); b[0].len -= c; b[0].buf += c; k -= c; if (!b[0].len) b.erase(b.begin()); } continue; }
         if (e != 10035 && !(stream && e == 10057)) { if (done) return done; return bad(!stream && err(e) == ECONNRESET ? ECONNREFUSED : err(e)); } if (!wait) return done ? (i64)done : bad(EAGAIN); if (await(f, POLLIN, f.rto)) return done ? (i64)done : -1; }
 }
 i64 inet_recvmsg(File &f, struct msghdr *m, int fl) {

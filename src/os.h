@@ -42,4 +42,7 @@ void os_region_return(uint64_t at, uint64_t size);                              
 int os_region_file(const char *path);             // the region for a library that maps parts of it again: a file's number, on Windows a section's handle
 extern const double os_budget;                       // from how many GB on, by os_used, a phone's idle programs are ended
 uint64_t os_used(int pid);                         // memory that a program has for itself, by its number in Space::linuxpid; 0: not known
+// ---- the computer's speakers: stereo, 32-bit float, at one rate. Writing waits until there is room, so the caller keeps the device's time. False: there is no device, or not any more
+bool os_sound_open(int rate); bool os_sound_write(const float *b, uint32_t frames); void os_sound_close();
+void os_urgent(int tid, bool on);                  // a thread that must be on time (sound, a display's): before the others when both could run. Linux gives that to no plain user, so nothing happens there
 bool os_fast_cores();                             // this program stays on the fast cores of a processor that has two kinds. False: not done here

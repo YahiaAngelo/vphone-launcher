@@ -84,7 +84,7 @@ a wait yet (`EINTR`), and a killed holder of the shared lock is noticed by its p
 Done: memory (`os_map` and the functions after it). `tools/checks/memtest.cpp` makes thousands of random changes on both systems and compares every page with a model. How Windows does it stands in `src/os_windows.cpp`; what is
 different from Linux there: ordinary memory is promised at the first touch, in chunks of 64K, so a system call must be given its addresses through `os_reachable` (the engine's own calls do not do that yet); a hole in a private view of a
 file copies the written parts, 64K at a time; memory of the shared region that is given back is emptied but stays with the region, since Windows cannot take back a part of a section. Pieces of the region that are mapped elsewhere are promised
-whole, also if hardly used. Not tested: the region joined from a second process, very many pieces, and memory running out. The debugger asks `os_maps` what lies where. Still direct: the crash report's look at memory.
+whole if they are small or a view of our own; the pages of a shared one of 4 MB or more come at the first touch. Not tested: the region joined from a second process, very many pieces, and memory running out. The debugger asks `os_maps` what lies where. Still direct: the crash report's look at memory.
 
 On Linux the engine with both parts runs real iPhone programs of iOS 26.6.2 (`df`, `vm_stat` and others, in WSL), with the same output as before the change; no whole phone was started with it yet. For the port a small part of a system is enough:
 `bin`, `sbin`, `etc`, `usr/bin`, `usr/lib`, `usr/libexec` and the library cache, 5.3 GB, read out of the .ipsw with `aeafs` and `apfsfuse` in WSL. The smallest program, `/usr/bin/truncate` without arguments, prints its usage after some 1000
@@ -119,7 +119,7 @@ Linux-only ways compile and are never taken; memory that is only reserved gets p
 The driver of a graphics card does not wait for memory to be made at the first touch, so the engine makes what it shows the GPU ready beforehand (`map` in `gpu.cpp`). The system in `systems/full` now also has what `firmware/finish.sh` adds; the driver bundle and
 the helpers were fetched with the functions of `firmware/setup.py` in WSL. Tried with a GeForce RTX 4080 SUPER only.
 
-Done: the network. `src/windows/posix/inet.cpp` makes the one that `pasta` makes on Linux: en0 with 10.0.2.15, a router and a name server, DHCP and ARP answers, IPv4 only, `IOSRUN_INTERNET=0` for none. What goes out is an ordinary socket of the PC's. What stays inside
+Done: the network. `src/windows/posix/inet.cpp` makes the one that `pasta` makes on Linux: en0 with 10.0.2.15, a router and a name server, DHCP and ARP answers, IPv4 only for the phone (but see "Safari's slow first page"), `IOSRUN_INTERNET=0` for none. What goes out is an ordinary socket of the PC's. What stays inside
 uses addresses of the phone's own in 127.0.0.0/8, so that 127.0.0.1 in the phone is not the PC's. A service of the PC's that listens on every address answers there as well; so nothing is sent inside unless one of the phone's sockets is bound at exactly that address, which costs a look at Windows' table of sockets.
 `tools/checks/nettest.cpp` checks the way out and that the PC's services on 127.0.0.1, ::1, 10.0.2.2 and 10.0.2.15 cannot be reached. Differences from Linux: programs of the PC can reach what listens inside the phone; a packet device hears only ARP answers; a port that a program of the PC's holds for itself alone
 is taken in the phone too; a datagram socket that goes from inside to outside gets a new port. As on Linux, the PC's address in its own network is an address like any other: what the PC offers to its network, the phone reaches there.
@@ -170,7 +170,24 @@ Not known yet: how the translation image is shared, how fast a new process is wi
 
 ## Tested on Linux
 
-On December 27 and 28, 2026, for release 0.1.0, same PC (Omarchy, i7-14700K, RTX 4080 SUPER), with new phones: iPhone Duo (iOS 27.1) and iPhone 16 (26.6.2). Compared with `d70a9e8` where something failed.
+On December 30, 2026, the slim devices, video and sound, same PC (Omarchy, i7-14700K, RTX 4080 SUPER, PipeWire), with new phones: iPhone 16 and iPad (A16) with 26.6.2, iPhone Duo with 27.1.
+
+| | |
+|---|---|
+| Ten minutes of use | Settings, Safari with five sites, an app of ours, Photos, 17 rounds on an iPhone 16: no program crashed, the home screen never started again. `analyticsd` crashes three times in a phone's first start, as with 0.1.0 |
+| As in 0.1.0 | `examples/Hello`, `ios debug` with a breakpoint, `THREADS OK`, `FILES OK`, `XCODE OK`, all 8 programs of `checks.sh` |
+| Against 0.1.0 | Lock screen after 15 s, both. Memory with three apps opened 6.1 GB, before 5.8. Settings scrolls with 118 frames a second |
+| Slim | `create --slim` (the first one took 1 min 47 s), `slim on`, `off`, `--keep photos`, each with a start; the switches in the app. Lock screen after 9 s, memory with the same apps 3.2 GB |
+| Video | In Safari H.264 and HEVC (`hvc1`; Safari refuses `hev1`, as on a real iPhone), YouTube |
+| Sound | `tools/checks/Sound` through PipeWire: two tones without a gap (in two of three runs the recording ended before the second tone did). YouTube 24 s without a dropout. iPad: a trailer in Safari, 30 s; it is quieter there, and steady tones are turned down to almost nothing. Duo: both tones, and the trailer while unfolded. Heard by ear on a headset, with the package: the trailer on an iPhone 16, no fault |
+| The Linux package from GitHub | Checksum, installed in an empty home folder, a new iPhone 16, `examples/Hello`, sound. A phone made with 0.1.0 starts after the update with its app, and `--uninstall` leaves the phones |
+| Not tried | A device used for longer with 0.1.0, a full setup from Apple's download with this version, PulseAudio without PipeWire, sound of several devices at once |
+
+Wrong and changed: the phone was silent, as iOS's programs did not know where the computer's sound service is (`XDG_RUNTIME_DIR`, in `src/os_linux.cpp`). `tools/build.sh`, `checks.sh` and `fps.sh` had one folder written in them.
+
+### For release 0.1.0
+
+On December 27 and 28, 2026, same PC (Omarchy, i7-14700K, RTX 4080 SUPER), with new phones: iPhone Duo (iOS 27.1) and iPhone 16 (26.6.2). Compared with `d70a9e8` where something failed.
 
 | | |
 |---|---|
@@ -220,7 +237,7 @@ commands in a new Duo's first start, and Wikipedia's headings are now and then c
 
 Video in Safari does not play. On `master` the player goes on loading; here Apple's decoder in `videocodecd` starts and crashes, as on Windows, and the screen is black until Home is pressed.
 
-Not tested: `ios setup` from an .ipsw (no room on the disk), sound (nothing in the engine plays any).
+Not tested: `ios setup` from an .ipsw (no room on the disk), sound (there was none then).
 
 ## A good order
 
@@ -308,3 +325,85 @@ A phone of the installed program took 15.7 GB, one of the project folder 4.8 GB,
    ended again, Settings, Safari, Notes and Calendar went on. The graphics process and the shared memory are not in the sum.
 
 This is shared code (`os_used` is the part for each system): **test on Linux again** that a phone runs for some minutes, and with `IOSRUN_BUDGET=3`.
+
+## Memory: slim devices
+
+`tools/slim.py` writes launchd's own list of switched-off services (`var/db/com.apple.xpc.launchd/disabled.plist`) before a device starts; launchd does the rest, and the engine knows nothing of it. Fewer programs is what helps on Windows, which charges some 30 MB
+of promised memory for each. A lower `IOSRUN_BUDGET` hardly does: 1.5 and 0.8 instead of 3 gave 0.6 GB, for services that start and are ended again.
+
+Some services must stay, as iOS asks for them again and again when they are missing, thousands of times a second: `sleepd`, `dmd`, `navd`, `intelligentroutingd`. To find others: the lines `failed lookup` in the device's `var/log/com.apple.xpc.launchd/launchd.log`, counted.
+
+A new slim device is a copy of `systems/ID/slim`, which `slim_base` in `ios` makes once from the clean phone. Apple's removable apps are on each device's own disk (`var/containers/Bundle/Application`). The helper in the phone refuses to uninstall them, so their folders are taken away while
+it is off, together with LaunchServices' register (`com.apple.LaunchServices-*.csstore`), which iOS makes anew at the next start: two minutes, once. With the old register the icons stay, empty.
+
+Tested on Windows: an iPhone 16 and an iPad (A16), slim from the start and later, Settings, Safari with a page, Photos, Maps, Notes, Calendar, `tools/checks/Xcode`. Not tested: a computer with 16 GB.
+
+## Memory: the shared region
+
+Safari reserves 512 MB for the code of each web page and shares it, though it uses little of it. The engine puts such a block into the region, a power of two with its header, so 1 GB, and Windows was made to promise the 512 MB as soon as they were mapped. A section never gives pages back,
+so this stayed after Safari was closed. Now the fault handler brings the pages of large shared blocks when they are touched (`os_map_region`, `on_fault`). Shared memory of one slim iPhone 16, the same steps, in MB:
+
+| | Before | Now |
+| --- | --- | --- |
+| Wikipedia open | 1482 | 460 |
+| Apple's page open too | 2302 | 761 |
+| Safari and Maps closed | 2454 | 927 |
+
+What stays after an app is closed: Windows cannot take back a part of a section, so the region keeps its largest size until the phone is switched off, and uses what is free in it again (420 MB of the graphics part in that last row). `IOSRUN_IDLE=1` says every five seconds what of the region is in use and
+free, by size of block, and which programs hold the pictures.
+
+The crash of `videocodecd` on pages with video is solved, see "Video".
+The rest of this change is in `src/os_windows.cpp` only.
+
+## Safari's slow first page
+
+A first page usually takes 5 to 8 s from nothing (Safari has four programs to start), but sometimes took 14 to 25 s. In a slow one nobody worked: Safari waited for the server's certificate. The phone uses IPv4 only, and on the connection this was measured on IPv4 stalls now and then: of 45 connections
+from the PC itself to one site two took 15 s, over IPv6 none. The PC's browsers go over IPv6, so nothing is seen there.
+
+Now `src/windows/posix/inet.cpp` asks Windows for a site's IPv6 address when the phone asks for its IPv4 one, and a TCP connection to it is tried over IPv6 first, over IPv4 as well after 250 ms or when that fails; the first that is there is used. The phone goes on seeing IPv4. Not for addresses of the PC's own
+network, and not where two sites share an IPv4 address without sharing an IPv6 one. `IOSRUN_IPV6=0` turns it off. `tools/checks/sixtest.cpp` checks it.
+
+Not proven: the stalls come and go, and in the hours after the change IPv4 had none either (0 of 200), so the phone was not seen to be cured, only not slower (18 pages with it, 6 to 10 s; 9 without, 6.5 to 10 s). Datagrams (QUIC) still go over IPv4. Linux uses `pasta` and is unchanged.
+
+Open: `ios url` right after `ios home` says that all is well, but twice in some 60 times the page was not opened and the phone stayed at its home screen.
+
+## Video
+
+iOS has its own decoders in software for H.264 (`H264SW`) and HEVC (`VCPHEVC`) and takes them when there is no video chip. Three answers of the engine were in their way:
+
+- `thread_info` said policy 0 and knew no priorities (10, 11). H.264's decoder starts no thread then, and crashes while it cleans up: the signal 11 in `videocodecd`.
+- A surface was refused when a plane's offset and size together passed its end. HEVC's decoder counts a border around the picture into the size and points inside it. Now what is seen has to fit. A refused surface is said in `run.log`.
+- `mach_port_get_refs` of a dead port was an error. WebKit's GPU program ends itself at that, and YouTube's page with it.
+
+Tried on Windows in Safari, muted: H.264 with 360p, 720p in a stream (HLS) and 1080p at 60, HEVC with 8 and 10 bits, Apple's page. AV1: Safari refuses it, as on every iPhone without a chip for it.
+
+Videos that are not muted, YouTube's among them, play since there is sound, see below. After Home and back to Safari the page may load anew; the video then plays again after a tap.
+
+Not tried: full screen, videos in other apps, how smooth it is in numbers.
+
+## Sound
+
+iOS loads drivers for sound devices as plug-ins. Ours is `firmware/sound` (`build.sh` there builds it, without an SDK): one speaker, two channels, 48000 Hz. `ios start` puts it into the system. It hands what iOS plays to the engine (call 9001), `src/sound.cpp` keeps 40 ms of it and gives it to Windows (`waveOut`) or Linux (ALSA, if there is one).
+
+What else was in the way:
+
+- iOS's sound threads wake each other with linked signals (`mach_eventlink`), which the engine did not have. `tools/linkprobe` tests them; it ends with the number of wrong answers.
+- Signal 0 to a thread only asks whether it is there. On Windows it ended the program: `mediaplaybackd` was gone without a word.
+- `mlock` was refused, and with it the sound buffers.
+- Which tuning iOS takes depends on the device's acoustic number. For some numbers, those of the iPads among them, iOS takes a virtual device for a "virtual iPad" without a tuning, and nothing plays. `ios` writes the right number into the setting that iOS has for this (`ProductIDOverride`).
+- iOS's real-time threads, and the one that plays, now run with a higher priority.
+
+Tried on Windows, on an iPhone 16 and an iPad (A16) with iOS 26.6.2: a video with a tone in Safari, on the iPhone also at the PC's speakers; on the iPhone YouTube, and an app of ours with `AVAudioPlayer` and `AVAudioEngine`. In runs of 10 to 20 s the iPad had none or one gap of 40 ms, the iPhone now and then one of 10 to 40 ms. `audiomxd` takes about 90 MB, half a core while something plays and nothing when it is quiet.
+
+Open:
+
+- System sounds (`AudioServicesPlaySystemSound`) are not heard; the reason is not known.
+- When a video starts again from its beginning there were 1.7 s of silence.
+- `failed to run DSP with error 'excp'` in the log with every piece: Apple's protection for the speaker does not run here. The sound passes it unchanged, on the iPad without a gap.
+- There is no microphone.
+
+Not tried on Windows: the iPhone Duo. On neither system: volume and mute, sound that a page makes itself (Web Audio), several devices that play at once.
+
+`IOSRUN_SOUND=off` plays nothing, `IOSRUN_SOUND=FILE` writes the samples to a file (32-bit floats, two channels, 48000 Hz).
+
+The parts for both systems are `src/sound.cpp`, `src/mach.cpp`, `src/ipc.cpp`, `src/kern.cpp`, `src/iokit.cpp` and `speaker()` in `ios`; the output on Linux is in `src/os_linux.cpp`. `tools/checks/Sound` plays two tones, and `tools/checks/sound.py` finds the gaps in what `IOSRUN_SOUND=FILE` wrote.

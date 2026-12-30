@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <fcntl.h>
+#include <set>
 #include <sys/mman.h>
 #include <unistd.h>
 Space *g_space; std::string g_shpath;
@@ -47,6 +48,16 @@ void sh_free(void *p) {
     if (c >= 18) for (u64 p = a + 4096, end = a + (1ull << c), n; p < end; p = n) { n = std::min<u64>(end, (p | ((64ull << 20) - 1)) + 1); if (!sh_pinned(p)) os_region_return(p, n - p); }     // give large blocks back, but for what the GPU holds on to
     *(void **)p = SH->freel[c]; SH->freel[c] = p;
 }
+// For IOSRUN_IDLE: what of the region is in use and what lies there free, in MB. Lock held.
+std::string sh_report() {
+    std::set<u64> fr; for (int c = 0; c < 48; c++) for (void *p = SH->freel[c]; p; p = *(void **)p) fr.insert((u64)p - 16);
+    std::map<int, std::pair<u64, u64>> by; u64 used = 0, idle = 0, gused = 0, gidle = 0, n = 0; char b[200]; std::string o;
+    for (u64 a = kShared + 65536; a < SH->bump;) { const u32 c = *(u32 *)a; if (c < 6 || c > 40) { a = (a | 16383) + 1; continue; } const bool f = fr.count(a); (f ? idle : used) += 1ull << c; (f ? by[c].second : by[c].first) += 1ull << c; a += 1ull << c; }
+    if (SH->gpufree) for (auto &[at, size] : *SH->gpufree) gidle += size; gused = kShared + kSharedSize - SH->end - gidle; for (auto &[pid, s] : *SH->spaces) n += !s->dead;
+    snprintf(b, sizeof b, "region: general %llu used %llu free, for the GPU %llu used %llu free; blocks (used/free)", (unsigned long long)used >> 20, (unsigned long long)idle >> 20, (unsigned long long)gused >> 20, (unsigned long long)gidle >> 20); o = b;
+    for (auto &[c, v] : by) if (v.first + v.second >= 4 << 20) { snprintf(b, sizeof b, " %lluK %llu/%llu", (1ull << c) >> 10, (unsigned long long)v.first >> 20, (unsigned long long)v.second >> 20); o += b; }
+    return o;
+}
 void ipc_init(const char *join) {
     g_shpath = join ? join : getenv("IOSRUN_SHM") ? getenv("IOSRUN_SHM") : "/dev/shm/iosrun-" + std::to_string(getpid());
     if (!os_region_open(g_shpath.c_str(), kShared, kSharedSize, join)) die("shared region %s: %m", g_shpath.c_str());
@@ -61,7 +72,9 @@ void ipc_init(const char *join) {
 Port *port_new(Kind k, u64 kobj) { Port *p = sh_new<Port>(); p->kind = k; p->kobj = kobj; p->refs = 1; return p; }
 void port_ref(Port *p) { p->refs++; }
 void iokit_free(Port *p);
-void port_unref(Port *p) { if (--p->refs == 0) { if (p->kind == K_IOOBJ) iokit_free(p); if (p->kind == K_VOUCHER && p->kobj) sh_delete((Voucher *)p->kobj); if (p->kind == K_MEM) { if (p->ctx) sh_free((void *)p->ctx); if (Port *of = (Port *)p->tail) { p->tail = nullptr; port_unref(of); } } sh_delete(p); } }
+// One of two linked signals (mach_eventlink, src/mach.cpp) has no user any more: both are over, and who waits for either is told
+void link_end(Port *p) { for (Port *q : {(Port *)p->kobj2, p}) if (q && q->kobj) { q->kobj = q->kobj2 = 0; wake_later(&q->seq); } }
+void port_unref(Port *p) { if (--p->refs == 0) { if (p->kind == K_LINK) link_end(p); if (p->kind == K_IOOBJ) iokit_free(p); if (p->kind == K_VOUCHER && p->kobj) sh_delete((Voucher *)p->kobj); if (p->kind == K_MEM) { if (p->ctx) sh_free((void *)p->ctx); if (Port *of = (Port *)p->tail) { p->tail = nullptr; port_unref(of); } } sh_delete(p); } }
 static void news(Port *p) {                       // p has a message (or died): wake receivers and event queues
     if (p->waiters) wake_later(&p->seq); else p->seq++;
     auto tell = [](Port *q) { if (q->watched && q->rspace) { auto &e = q->rspace->events; if (std::find(e.begin(), e.end(), q) == e.end()) { port_ref(q); e.push_back(q); } wake_later(&q->rspace->evseq); } };
@@ -84,7 +97,7 @@ void notify(Port *so, i32 id, const void *body, u32 n) {      // consumes the se
     Msg *m = sh_new<Msg>(); *m = {}; m->id = id; m->size = 24 + n; m->once = true; if (n) { m->body = (u8 *)sh_alloc(n); memcpy(m->body, body, n); }
     Port *p = so; if (p->sorights) p->sorights--; post(p, m); port_unref(p);
 }
-static void no_senders(Port *p) { if (!p->srights && p->nsreq && !p->dead) { Port *n = p->nsreq; p->nsreq = nullptr; u32 b[3] = {0, 1, p->mscount}; notify(n, 70, b, 12); } }
+static void no_senders(Port *p) { if (p->kind == K_LINK && !p->srights) link_end(p); if (!p->srights && p->nsreq && !p->dead) { Port *n = p->nsreq; p->nsreq = nullptr; u32 b[3] = {0, 1, p->mscount}; notify(n, 70, b, 12); } }
 // The receiver is gone, but someone asked to be given the port then (notice 69): it goes there alive, with its messages. launchd
 // keeps its services' ports this way, and starts a service again only once it has them all back.
 static bool give_back(Port *p) {

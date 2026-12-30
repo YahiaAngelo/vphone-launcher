@@ -1,5 +1,5 @@
 # What firmware/setup.py does otherwise on Windows: read by it last, in place of the functions of the same names there. The images are not mounted: apple.exe reads them, unpack.exe makes the files.
-import ctypes as C, struct, threading
+import struct, threading
 R = R.replace('\\', '/'); F = R + '/firmware'; SYS = SYS.replace('\\', '/'); KEEP = SYS + '/.download'; BIN = os.environ.get('IOSRUN_BIN') or R + '/build/win'; HIDDEN = 0x08000000
 PROGRAMS = 'build/win/iosrun.exe', 'build/win/view.exe', 'build/win/apple.exe', 'build/win/unpack.exe'
 def view(*a):
@@ -7,18 +7,15 @@ def view(*a):
     if x.returncode: die((x.stderr or x.stdout).strip()[-300:] or 'view failed')
 def forget(d):
     if os.path.lexists(d): view('erase', d)
-def own_case(d):                                                               # an empty folder that keeps upper and lower case apart, as all that will be made in it
-    k = C.WinDLL('kernel32'); k.CreateFileW.restype = C.c_void_p; h = C.c_void_p(k.CreateFileW(C.c_wchar_p(d), 0x100100, 7, None, 3, 0x02000000, None)); io = (C.c_uint64 * 2)()
-    if h.value in (None, C.c_void_p(-1).value): return False
-    ok = C.WinDLL('ntdll').NtSetInformationFile(h, io, C.byref(C.c_ulong(1)), 4, 71) >= 0; k.CloseHandle(h); return ok
+def own_case(d): view('case', d)                                               # an empty folder that keeps upper and lower case apart, as all that will be made in it
 def shares():
-    t = tempfile.mkdtemp(dir=SYS)
+    t = f'{SYS}/.try-{os.getpid()}'                                              # made as the real ones are: tempfile's have rights of their own, and passed where those failed
     try:
-        if not own_case(t): raise OSError
+        os.mkdir(t); own_case(t)
         for n in 'aA': open(f'{t}/{n}', 'w').close()
-        if len(os.listdir(t)) != 2: raise OSError
+        if len(os.listdir(t)) != 2: raise OSError('it holds only one of the files "a" and "A"')
         rights(t, {'a': (0o640, 501, 501)}); return False
-    except (OSError, SystemExit): die(f"the disk with {SYS} cannot hold an iPhone's files: it has to be an NTFS one that can keep upper and lower case apart (Windows 10 or newer)")
+    except (OSError, SystemExit) as e: die(f"the disk with {SYS} cannot hold an iPhone's files: it has to be an NTFS one that can keep upper and lower case apart (Windows 10 or newer). {str(e).removeprefix('ios: ')}")
     finally: shutil.rmtree(t, ignore_errors=True)
 def record(kind, path, mode=0, uid=0, gid=0, when=0): p = path.encode(); return struct.pack('<cIIIqqII', kind, mode, uid, gid, when, 0, len(p), 0) + p
 def rights(root, what):
@@ -47,7 +44,7 @@ def folder(where, path, to):
     with tempfile.TemporaryDirectory() as t: os.makedirs(to); unpack(os.path.dirname(to), [(*unlock('macOS', where, t), [os.path.basename(to) + '=' + path])], 1)
 def place(out, where, like):
     os.makedirs(out); cache = 'System/Library/Caches/com.apple.dyld'
-    if not own_case(out): die(f'{out}: Windows cannot keep upper and lower case apart there')
+    own_case(out)
     with tempfile.TemporaryDirectory() as t:                                     # what is left out: see firmware/system.py
         a = [unlock(n, where[r], t) for n, r in (('system', 'OS'), ('library', 'Cryptex1,SystemOS'), ('apps', 'Cryptex1,AppOS'))]
         unpack(out, [(*a[1], ['sys/System/Cryptexes/OS=!' + cache, f'dsc={cache}!*.atlas,*.symbols']), (*a[2], ['sys/System/Cryptexes/App=']), (*a[0], ['sys=!usr/standalone/update/ramdisk,private/var,System/Cryptexes', 'fresh=private/var'])], min(8, os.cpu_count() or 4))
@@ -68,7 +65,7 @@ def finish(s, h, d, devices):                                                  #
 def newdisk(system, out):                                                      # as tools/newdata.py, whose own parts write here too; owners and rights are set at the end
     sys.path.insert(0, R + '/tools'); import newdata
     os.mkdir(out)
-    if not own_case(out): die(f'{out}: Windows cannot keep upper and lower case apart there')
+    own_case(out)
     own = {'': [0o755, 0, 0]}; at = lambda p: p[len(out):].strip('/').replace('\\', '/'); entry = lambda p: own.setdefault(at(p), [0o755 if os.path.isdir(p) else 0o644, 0, 0])
     os.chmod = lambda p, mode: entry(p).__setitem__(0, mode); os.setxattr = lambda p, n, v: entry(p).__setitem__(slice(1, 3), [int(x) for x in v.split()])
     os.makedirs(out + '/private/var'); os.mkdir(out + '/tmp'); os.chmod(out + '/tmp', 0o1777); open(out + '/console.log', 'w').close(); view('copy', system + '/fresh', out + '/var', 'open'); os.makedirs(out + '/var/mobile', exist_ok=True)

@@ -314,6 +314,16 @@ arguments, variables and names UTF-8 in the engine's programs). Not tested: a PC
 
 To test on Linux again, small changes: the app's folder button ("Change...", now through `link_folder` and `unlink_folder`), `Phones::root()`, and `ios` finding its data as before.
 
+## Data on another drive
+
+A folder that keeps upper and lower case apart is made by `view case` (`tools/windows/disk.cpp`), for the setup and for each new device. Windows switches a folder only for somebody who may also delete what others put into it ("delete subfolders and files"). In one's own profile one may; on another drive one often has only "Modify", which lacks it, and Windows says "Access is denied" ([issue 3](https://github.com/YahiaAngelo/vphone-launcher/issues/3)). Then the folder's owner gets full rights on it (`OWNER RIGHTS`), and it is tried again. Folders where it works at once keep their rights.
+
+The check before the download passed all the same: Python 3.14 gives its temporary folders rights of their own. It now makes its folder as the real ones are made.
+
+Tried on December 30, 2026, in a folder with only "Modify" for the user, where Windows refused before: a whole setup from an .ipsw (iPhone 16, 26.6.2), a normal and a new slim device made, started and deleted. Safari opened at the first try on the slim one, and a video with sound played for 20 s without a gap. An exFAT drive is refused with Windows' reason. Not tried: a drive other than C:, and the setup in the app.
+
+Do not put a data folder into `Temp`, not even for a test: Windows' Storage Sense ran during a setup there, and 90,000 files of iOS were gone, as they carry Apple's dates and look old. The setup ended without a word, and the slim device made from it switched itself off at each start.
+
 ## Memory: 15 GB after ten minutes in the installed program
 
 A phone of the installed program took 15.7 GB, one of the project folder 4.8 GB, with about as many programs of iOS. Two reasons:

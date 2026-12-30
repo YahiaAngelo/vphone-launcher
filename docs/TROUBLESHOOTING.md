@@ -16,6 +16,8 @@ Most answers are in the device's log. In the window: **Open folder** on the devi
 
 **Not enough space.** Setting up needs more than it keeps: [the numbers](INSTALL.md#requirements). **Change…** puts the devices on another disk.
 
+**"Windows cannot keep upper and lower case apart there".** Version 0.1.0 says so on many drives other than C:. Update, then start the setup again: what was downloaded stays. If a newer version says it too, the reason is behind it; the drive has to be an NTFS one, not exFAT.
+
 **An untested model does not start.** That can happen; only [these](../README.md#what-was-tried) were tried. Take one marked "Tested".
 
 ## A device

@@ -23,10 +23,18 @@ Locked::~Locked() { u32 *w[64]; int n = t_nwake; memcpy(w, t_wake, n * 8); t_nwa
 // ---- the region's memory: blocks of a power of two, each with its class in front ----------------------------------------
 // The part that the GPU sees, from the top down: the GPU library holds on to 64 MB pieces, all of whose pages stay in memory, so nothing that is given back may
 // lie there, and what is free is used again before the part grows: the highest place that fits. Free neighbours are one.
+// The two parts have nearly met (1 GB stays for the ordinary one): a large free block of the ordinary part, of a page of Safari's that has ended, 512 MB, becomes the GPU's for good.
+static u64 sh_size(int c);
+static u64 gpu_more(u64 n) {
+    for (int c = 24; c < 48; c++) if (void *p = SH->freel[c]; p && sh_size(c) >= n + 16384) { const u64 a = ((u64)p - 16 + 16383) & ~16383ull, z = ((u64)p - 16 + sh_size(c) - a) & ~16383ull; if (z < n) continue;
+        SH->freel[c] = *(void **)p; sh_pin(a, z); if (z > n) SH->gpufree->emplace(a, z - n); return a + z - n; }
+    return 0;
+}
 static void *gpu_alloc(u64 n) {
     n = (n + 16 + 16383) & ~16383ull; if (!SH->gpufree) SH->gpufree = sh_new<ShFree>(); auto &fr = *SH->gpufree; u64 a = 0;
     for (auto i = fr.end(); i != fr.begin();) if ((--i)->second >= n) { a = i->first + i->second - n; if (!(i->second -= n)) fr.erase(i); break; }
-    if (!a) { u64 end = SH->end; if (auto i = fr.find(end); i != fr.end()) { a = end + i->second - n; fr.erase(i); } else a = end - n; if (a < SH->bump) die("the shared region is full"); SH->end = a; }
+    if (!a) { const u64 end = SH->end; auto i = fr.find(end); a = (i != fr.end() ? end + i->second : end) - n;
+        if (u64 b = a < SH->bump + (1ull << 30) ? gpu_more(n) : 0) a = b; else if (a < SH->bump) die("the shared region is full"); else { if (i != fr.end()) fr.erase(i); SH->end = a; } }
     ((u32 *)a)[0] = n >> 14; ((u32 *)a)[1] = 1; return (void *)(a + 16);
 }
 static void gpu_free(u64 a) {
@@ -56,7 +64,7 @@ std::string sh_report() {
     std::set<u64> fr; for (int c = 0; c < 48; c++) for (void *p = SH->freel[c]; p; p = *(void **)p) fr.insert((u64)p - 16);
     std::map<int, std::pair<u64, u64>> by; u64 used = 0, idle = 0, gused = 0, gidle = 0, n = 0; char b[200]; std::string o;
     for (u64 a = kShared + 65536; a < SH->bump;) { const u32 c = *(u32 *)a; if (c < 6 || c > 40) { a = (a | 16383) + 1; continue; } const bool f = fr.count(a); (f ? idle : used) += sh_size(c); (f ? by[c].second : by[c].first) += sh_size(c); a += sh_size(c); }
-    if (SH->gpufree) for (auto &[at, size] : *SH->gpufree) gidle += size; gused = kShared + kSharedSize - SH->end - gidle; for (auto &[pid, s] : *SH->spaces) n += !s->dead;
+    if (SH->gpufree) for (auto &[at, size] : *SH->gpufree) if (at >= SH->end) gidle += size; gused = kShared + kSharedSize - SH->end - gidle; for (auto &[pid, s] : *SH->spaces) n += !s->dead;
     snprintf(b, sizeof b, "region: general %llu used %llu free, for the GPU %llu used %llu free; blocks (used/free)", (unsigned long long)used >> 20, (unsigned long long)idle >> 20, (unsigned long long)gused >> 20, (unsigned long long)gidle >> 20); o = b;
     for (auto &[c, v] : by) if (v.first + v.second >= 4 << 20) { snprintf(b, sizeof b, " %lluK %llu/%llu", (1ull << c) >> 10, (unsigned long long)v.first >> 20, (unsigned long long)v.second >> 20); o += b; }
     return o;

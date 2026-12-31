@@ -184,6 +184,8 @@ On December 31, 2026, after pull request 8 (apps by others, the progress bar), s
 | Intel graphics | UHD 770 of the i7-14700K, Mesa 26.3.1. iPhone 16: home screen, Safari with a video, `OPENGL OK`, VLC, Saber, osu!'s setup; Settings scrolls with 81 and 86 frames a second. iPad: Safari, VLC. Duo: Safari unfolded, VLC opens (no video played). `metalprobe` took a half that Intel rounds up for wrong, and now allows it |
 | Not tried | The bar while a system is set up from Apple's download, a song in osu!, Saber and osu! on the Duo and the iPad, Linux without PipeWire |
 
+Later that day, with the changes made on Windows (the pipes, many pages in Safari), on a new normal iPhone 16: 37 pages in Safari, one every 2 to 3 s, then ten minutes of use (Settings, Safari with two pages and an MP4 with sound, Photos, VLC, 12 rounds): no app crashed, the home screen never started again. At first the phone stopped after two minutes; what was wrong is under "Many pages in Safari" below. Settings scrolls with 118 and 119 frames a second. `FILES OK`, `THREADS OK`, `XCODE OK`, `OPENGL OK`, all 8 programs of `checks.sh`, a video with "TOP" and "BOTTOM" upright in VLC with sound, osu!'s welcome 18 s after its first start. A slim Duo and a slim iPad open eight pages in Safari. `analyticsd` (signal 11) and `BackgroundShortcutRunner` (`abort`) give up as on Windows; no harm was seen.
+
 Wrong and changed:
 
 - OpenGL's picture was upside down (VLC). OpenGL has the GPU turn it, by a flag that Apple's driver for virtual devices does not hand on. `AGX_GL_VIEWPORT_INVERT_CONFIG=UPPER_LEFT` (`start` in `src/proc.cpp`) makes OpenGL turn it itself. `tools/checks/OpenGL` checks it. This is for both systems: Windows had it too.
@@ -299,7 +301,14 @@ On December 31, 2026, what was changed on Linux after pull request 8, same PC (N
 | Intel graphics | UHD 770, driver 32.0.101.7085: does not work, see below |
 
 **Many pages in Safari ended the whole phone** ("the shared region is full"), in 0.2.0 and on Linux too. Safari keeps 512 MB of the shared region for the code of each page's process, and the allocator, which knew only powers of two, made 1 GB of it: the region has 16. Now a large block takes what it needs (`sh_size`, `src/ipc.cpp`), and with less than
-6 GB left the page longest out of sight is ended (`keep_small`, `src/proc.cpp`), as iOS does it; Safari loads it again when it is looked at. 45 pages in a row, one every 4 s, leave more than 3 GB. On Linux only the build and the tests ran, no phone.
+6 GB left the page longest out of sight is ended (`keep_small`, `src/proc.cpp`), as iOS does it; Safari loads it again when it is looked at. 45 pages in a row, one every 4 s, leave more than 3 GB. On Linux 25 pages, one every 3 s, ended eight old ones and left 3.7 GB; the first page loaded again and scrolled.
+
+**Then the phone stopped all the same**, minutes later and at rest: "the shared region is full" again, on Linux, with 6 GB of the region free. Two causes, both older than 0.2.0 and in code for both systems:
+
+- No block of memory that a program asked the kernel for (`mach_make_memory_entry_64`, 4817 in `src/mach.cpp`) was ever freed: the engine kept a hold of its own. Safari's pictures of tabs stayed that way, 14 MB each, and `networkserviceproxy`, which on a normal phone writes to `launchd` some nine times a second for minutes, lost 7 MB a second. `memprobe` checks it.
+- What was free were blocks of Safari's ended pages, 512 MB each, which the GPU's part could not use. Now it takes them when less than 1 GB lies between the two parts (`gpu_more`, `src/ipc.cpp`). `memprobe full` checks it, with 3 GB of memory.
+
+Slim devices do not run `networkserviceproxy`. Not tried on Windows yet.
 
 **Intel graphics: the picture stays at the Apple logo.** The first drawings go well, then `vkQueueSubmit` says `ERROR_DEVICE_LOST`. The library makes the device again, but the pictures from before are gone, and iOS does not draw them anew. One of some twenty starts got through. Windows' own log has no hang of the card. It
 comes with quite different work (drawing, computing, copying), nearly always with a piece of the iPhone's memory that the card was given just before (`VK_EXT_external_memory_host`); without that extension nothing is lost, but nothing can be shown either. What it is not: the pixel interlock, local reads, or feedback loops; memory that is not there yet; submitting,

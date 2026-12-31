@@ -126,7 +126,8 @@ static u32 kernel_rpc(Thread &t, u64 buf, Hdr h, Port *dest) {
         ret(0); memcpy(m + 36, &at, 8); return 44; }
     case 4817: { u64 sz = *(u64 *)(m + 48), at = *(u64 *)(m + 56); u32 pm = *(u32 *)(m + 64); Port *par = arg(); Drop pard{par}; if (T != g_space) return ret(4); u64 lo = at & ~(kPage - 1); sz = pgup(at + sz) - lo; Port *p;
         if (pm & 0x20000) p = mem_entry(sz, true); else if (par && par->kind == K_MEM) { Locked l; p = part_of(par, par->kobj + lo, sz); } else p = entry_from(lo, sz, pm & 0x200000, pm & 2);   // shared to be only read: every program's log buffer, 256 KB, nearly empty
-        u32 r = give(p); *(u64 *)(m + 40) = 1ull << 32; *(u64 *)(m + 48) = sz; return (r & 1u << 31) | 56; }
+        u32 r = give(p); { Locked l; port_unref(p); }          // the name holds it now. Without this no such block was ever freed: 7 MB a second at rest, until the region was full
+        *(u64 *)(m + 40) = 1ull << 32; *(u64 *)(m + 48) = sz; return (r & 1u << 31) | 56; }
     case 4813: case 4821: {                                                    // mach_vm_remap: src@28; address@48 size@56 mask@64 flags@72 src_address@76 copy@84
         u64 at = *(u64 *)(m + 48), sz = pgup(*(u64 *)(m + 56)), mask = *(u64 *)(m + 64), src = untag(*(u64 *)(m + 76)); u32 fl = *(u32 *)(m + 72); const bool copy = *(u32 *)(m + 84) || src >= 0x180000000 && src < 0x300000000;
         if (fl & 1) at = vm_alloc(sz, std::max<u64>(mask + 1, kPage)); else unmoved(at, sz), os_map(at, sz, 3, fl & 0x4000 ? kOver : 0);

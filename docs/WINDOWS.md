@@ -308,7 +308,18 @@ On December 31, 2026, what was changed on Linux after pull request 8, same PC (N
 - No block of memory that a program asked the kernel for (`mach_make_memory_entry_64`, 4817 in `src/mach.cpp`) was ever freed: the engine kept a hold of its own. Safari's pictures of tabs stayed that way, 14 MB each, and `networkserviceproxy`, which on a normal phone writes to `launchd` some nine times a second for minutes, lost 7 MB a second. `memprobe` checks it.
 - What was free were blocks of Safari's ended pages, 512 MB each, which the GPU's part could not use. Now it takes them when less than 1 GB lies between the two parts (`gpu_more`, `src/ipc.cpp`). `memprobe full` checks it, with 3 GB of memory.
 
-Slim devices do not run `networkserviceproxy`. Not tried on Windows yet.
+Slim devices do not run `networkserviceproxy`.
+
+On Windows, the same day, two new normal iPhones 16 side by side, one with the engine before this change and one with it: 35 pages in Safari, one every 3 s, then left on for 11 minutes.
+
+| | Before | Now |
+|---|---|---|
+| The GPU's part of the region | grew from 0.2 to 4.8 GB, all the time | at most 1 GB, 0.7 at rest |
+| "the shared region is full" | 7 minutes after the last page; the phone stopped | never |
+| `memprobe`, `memprobe full` | ends with an error | `0 wrong` both |
+| Memory that Windows promises, after 15 pages | 13.3 GB | 11.7 GB |
+
+`posixtest` says 1206 of 1206; `OPENGL OK`, `FILES OK`, `THREADS OK`, `XCODE OK`; the video with "TOP" and "BOTTOM" is upright in VLC; osu! shows its first page some 20 s after its first start. Then ten minutes of use, 13 rounds of Settings, Wikipedia and an MP4 in Safari, Photos and VLC: the GPU's part stays between 1.2 and 1.3 GB from the eighth round on. `fileproviderd` gives up now and then (`abort`), with the engine before too; no harm was seen.
 
 **Intel graphics: the picture stays at the Apple logo.** The first drawings go well, then `vkQueueSubmit` says `ERROR_DEVICE_LOST`. The library makes the device again, but the pictures from before are gone, and iOS does not draw them anew. One of some twenty starts got through. Windows' own log has no hang of the card. It
 comes with quite different work (drawing, computing, copying), nearly always with a piece of the iPhone's memory that the card was given just before (`VK_EXT_external_memory_host`); without that extension nothing is lost, but nothing can be shown either. What it is not: the pixel interlock, local reads, or feedback loops; memory that is not there yet; submitting,

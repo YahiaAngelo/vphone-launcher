@@ -66,6 +66,8 @@ In PowerShell: `$env:IOSRUN_FPS = 1; ios start`. They stay for that terminal.
 | `dev/where.sh NAME` | On Linux: the live stacks of a program, the first thing to look at when something hangs |
 | `build/view` (`build/win/view.exe`) | Pictures, touches, keys, log messages, and on Windows the device's programs (`ps`). `IOSRUN_DEVICE` names the device's folder. The start of `tools/view/view.cpp` lists it all |
 
+With two graphics cards the faster kind is taken. For another one on Linux, name its Vulkan driver at the start: `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/intel_icd.json ios start` (the name differs between distributions). On Windows it is the full path of the driver's `.json`, for Intel's `igvk64.json` in a folder `iigd_dch.inf_…` of `C:\Windows\System32\DriverStore\FileRepository`.
+
 ## Test
 
 | | |
@@ -74,6 +76,7 @@ In PowerShell: `$env:IOSRUN_FPS = 1; ios start`. They stay for that terminal.
 | `tools/windows/build.sh os` | On Windows: the platform layer, memory, processes and network |
 | `tools/windows/programs.sh` | On Windows: programs of iOS, without starting a device. It needs a part of a system in `systems/mini`; see [WINDOWS.md](WINDOWS.md) |
 | `tools/linkprobe` | Linked signals, inside a running device; the exit code is the number of wrong answers. See 'Sound' in [WINDOWS.md](WINDOWS.md) |
+| `tools/checks/Threads`, `Files`, `Xcode`, `OpenGL` | Apps for `ios run`: each says `OK`, or what is wrong |
 | `tools/checks/noapple.sh` | That nothing of Apple's is in the repository. Run it before each commit |
 
 Then with a device of your own for tests: start it, open Settings and Safari, turn it, run `examples/Hello`, let it crash.

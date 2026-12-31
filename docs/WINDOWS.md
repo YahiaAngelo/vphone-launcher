@@ -170,6 +170,31 @@ Not known yet: how the translation image is shared, how fast a new process is wi
 
 ## Tested on Linux
 
+On December 31, 2026, after pull request 8 (apps by others, the progress bar), same PC, with new phones: iPhone 16 and iPad (A16) with 26.6.2, iPhone Duo with 27.1; the iPad and the Duo slim.
+
+| | |
+|---|---|
+| Ten minutes of use | Settings, Safari with two sites and a video, Photos, VLC, Home, 11 rounds on a normal iPhone 16: no app crashed, the home screen never started again. Three background programs gave up: `ContactsCoreSpotlightExtension` six times, `BackgroundShortcutRunner` twice (once with 0.2.0 too), `fileproviderd` once |
+| As in 0.2.0 | `examples/Hello`, `ios debug` with a breakpoint, `THREADS OK`, `FILES OK`, `XCODE OK`, all 8 programs of `checks.sh` |
+| Against the 0.2.0 package | The same on the same phones: Settings scrolls with 117 to 119 frames a second; with Settings, Safari and Photos open 7.4 GB, a slim iPhone 16 4.8 GB (35 % less) |
+| VLC | An H.264 video on all three, right colours, the right way up; its sound goes to PipeWire |
+| Saber, osu! | On the iPhone 16. Saber: a new note, drawn on. osu!: its welcome 19 s after a first start, the first pages of its setup |
+| Safari | Pages on all three; on the iPhone 16 an MP4 with sound, 7 s recorded from PipeWire without a gap |
+| Progress bar | The first slim iPad in the app, "Hide" and back: 1 min 59 s. The first slim Duo with `ios create` |
+| Intel graphics | UHD 770 of the i7-14700K, Mesa 26.3.1. iPhone 16: home screen, Safari with a video, `OPENGL OK`, VLC, Saber, osu!'s setup; Settings scrolls with 81 and 86 frames a second. iPad: Safari, VLC. Duo: Safari unfolded, VLC opens (no video played). `metalprobe` took a half that Intel rounds up for wrong, and now allows it |
+| Not tried | The bar while a system is set up from Apple's download, a song in osu!, Saber and osu! on the Duo and the iPad, Linux without PipeWire |
+
+Later that day, with the changes made on Windows (the pipes, many pages in Safari), on a new normal iPhone 16: 37 pages in Safari, one every 2 to 3 s, then ten minutes of use (Settings, Safari with two pages and an MP4 with sound, Photos, VLC, 12 rounds): no app crashed, the home screen never started again. At first the phone stopped after two minutes; what was wrong is under "Many pages in Safari" below. Settings scrolls with 118 and 119 frames a second. `FILES OK`, `THREADS OK`, `XCODE OK`, `OPENGL OK`, all 8 programs of `checks.sh`, a video with "TOP" and "BOTTOM" upright in VLC with sound, osu!'s welcome 18 s after its first start. A slim Duo and a slim iPad open eight pages in Safari. `analyticsd` (signal 11) and `BackgroundShortcutRunner` (`abort`) give up as on Windows; no harm was seen.
+
+Wrong and changed:
+
+- OpenGL's picture was upside down (VLC). OpenGL has the GPU turn it, by a flag that Apple's driver for virtual devices does not hand on. `AGX_GL_VIEWPORT_INVERT_CONFIG=UPPER_LEFT` (`start` in `src/proc.cpp`) makes OpenGL turn it itself. `tools/checks/OpenGL` checks it. This is for both systems: Windows had it too.
+- osu! stayed black for minutes. Realm watches a pipe with `EV_CLEAR`, which tells of new bytes only, and never empties it. The engine told of the old ones again and again, thousands of times a second. On Linux such a pipe is now watched with `EPOLLET` (`src/kq.cpp`); `tools/checks/Files` checks it. Windows' `epoll` (`src/windows/posix/events.cpp`) knows `EPOLLET` for pipes since then, too.
+
+Not new, 0.2.0 does it too: a link opened with `ios url` while a video fills the screen only closes the video; the next one opens.
+
+### For release 0.2.0
+
 On December 30, 2026, the slim devices, video and sound, same PC (Omarchy, i7-14700K, RTX 4080 SUPER, PipeWire), with new phones: iPhone 16 and iPad (A16) with 26.6.2, iPhone Duo with 27.1.
 
 | | |
@@ -263,6 +288,44 @@ The battery icon is empty; a switched-off screen keeps its last picture in the w
 the Duo (iOS 27.1) and the 16 (iOS 26.6.2) are untested.
 
 ## Tried again on Windows
+
+On December 31, 2026, what was changed on Linux after pull request 8, same PC (NVIDIA), with new phones: an iPad (A16) and a normal and two slim iPhones 16, all with 26.6.2.
+
+| | |
+|---|---|
+| Build | The engine and the app, and a second time there is nothing to do |
+| OpenGL | Before: `OPENGL WRONG`, and VLC's picture upside down. Now `OPENGL OK` on the iPad and the iPhone, and a video with "TOP" and "BOTTOM" in it is upright in VLC, in the right colours |
+| A pipe with old bytes | Before: `FILES BAD: old bytes are told of again`. Now `FILES OK`. osu!'s first page after its first start: 21 s, before 23 s, so it was never black for minutes here. At its first page it keeps 3.6 cores busy instead of 4 |
+| As before | `examples/Hello`, `THREADS OK`, `XCODE OK`, Saber, `posixtest` 1206 of 1206; on Linux (WSL) the engine builds and `posixtest` says 1173 of 1173 |
+| Ten minutes of use | Settings, Safari with two pages, Home, an app, ten rounds on a normal iPhone 16. The first time the phone stopped, see below; after the fix it ran through. Safari played an MP4 with sound |
+| Intel graphics | UHD 770, driver 32.0.101.7085: does not work, see below |
+
+**Many pages in Safari ended the whole phone** ("the shared region is full"), in 0.2.0 and on Linux too. Safari keeps 512 MB of the shared region for the code of each page's process, and the allocator, which knew only powers of two, made 1 GB of it: the region has 16. Now a large block takes what it needs (`sh_size`, `src/ipc.cpp`), and with less than
+6 GB left the page longest out of sight is ended (`keep_small`, `src/proc.cpp`), as iOS does it; Safari loads it again when it is looked at. 45 pages in a row, one every 4 s, leave more than 3 GB. On Linux 25 pages, one every 3 s, ended eight old ones and left 3.7 GB; the first page loaded again and scrolled.
+
+**Then the phone stopped all the same**, minutes later and at rest: "the shared region is full" again, on Linux, with 6 GB of the region free. Two causes, both older than 0.2.0 and in code for both systems:
+
+- No block of memory that a program asked the kernel for (`mach_make_memory_entry_64`, 4817 in `src/mach.cpp`) was ever freed: the engine kept a hold of its own. Safari's pictures of tabs stayed that way, 14 MB each, and `networkserviceproxy`, which on a normal phone writes to `launchd` some nine times a second for minutes, lost 7 MB a second. `memprobe` checks it.
+- What was free were blocks of Safari's ended pages, 512 MB each, which the GPU's part could not use. Now it takes them when less than 1 GB lies between the two parts (`gpu_more`, `src/ipc.cpp`). `memprobe full` checks it, with 3 GB of memory.
+
+Slim devices do not run `networkserviceproxy`.
+
+On Windows, the same day, two new normal iPhones 16 side by side, one with the engine before this change and one with it: 35 pages in Safari, one every 3 s, then left on for 11 minutes.
+
+| | Before | Now |
+|---|---|---|
+| The GPU's part of the region | grew from 0.2 to 4.8 GB, all the time | at most 1 GB, 0.7 at rest |
+| "the shared region is full" | 7 minutes after the last page; the phone stopped | never |
+| `memprobe`, `memprobe full` | ends with an error | `0 wrong` both |
+| Memory that Windows promises, after 15 pages | 13.3 GB | 11.7 GB |
+
+`posixtest` says 1206 of 1206; `OPENGL OK`, `FILES OK`, `THREADS OK`, `XCODE OK`; the video with "TOP" and "BOTTOM" is upright in VLC; osu! shows its first page some 20 s after its first start. Then ten minutes of use, 13 rounds of Settings, Wikipedia and an MP4 in Safari, Photos and VLC: the GPU's part stays between 1.2 and 1.3 GB from the eighth round on. `fileproviderd` gives up now and then (`abort`), with the engine before too; no harm was seen.
+
+**Intel graphics: the picture stays at the Apple logo.** The first drawings go well, then `vkQueueSubmit` says `ERROR_DEVICE_LOST`. The library makes the device again, but the pictures from before are gone, and iOS does not draw them anew. One of some twenty starts got through. Windows' own log has no hang of the card. It
+comes with quite different work (drawing, computing, copying), nearly always with a piece of the iPhone's memory that the card was given just before (`VK_EXT_external_memory_host`); without that extension nothing is lost, but nothing can be shown either. What it is not: the pixel interlock, local reads, or feedback loops; memory that is not there yet; submitting,
+allocating and freeing at the same time; the import's alignment. On Linux the same card works, with Mesa's driver. Next: Vulkan's validation layer, a newer driver, and a small program of its own that does nothing but such imports.
+
+### On December 26, 2026
 
 December 26, 2026, on the PC above (iPhone 16, iOS 26.6.2). What had been done on Linux since the last test here, and what came of it:
 
@@ -434,7 +497,7 @@ Three apps from the internet that failed, each for reasons that concern many app
 - **Realm (osu! and very many others): `mkfifo` was missing.** Windows has no pipes that are files. `src/windows/posix/events.cpp` has its own: a marked file, and shared memory that Windows lets go of by itself when its last user is gone.
 - .NET also asks dyld for the list of loaded libraries (`task_info`), and on Windows Clang's own `setjmp` came back with a wrong frame pointer (`posix_setjmp`).
 
-Tried on Windows, on a slim iPhone 16 with iOS 26.6.2: VLC plays an H.264 video in the right colours; Saber opens and takes touches; osu! reaches its menu and its first setup, which was clicked through. Not tried: a whole game of osu!, its sound, VLC with other formats or subtitles, other OpenGL apps. On Linux the engine, the translator's tests, the file tests and reims-vgpu's tests of drawing commands ran in WSL; the three apps have not run there.
+Tried on Windows, on a slim iPhone 16 with iOS 26.6.2: VLC plays an H.264 video in the right colours; Saber opens and takes touches; osu! reaches its menu and its first setup, which was clicked through. Not tried: a whole game of osu!, its sound, VLC with other formats or subtitles, other OpenGL apps. On Linux all three run too: see "Tested on Linux".
 
 Three calls of iOS's surfaces, 0x20, 0x28 and 0x29, are still not answered (`surface call … not handled` in the log). No harm was seen.
 

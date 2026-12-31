@@ -150,8 +150,8 @@ class Course(threading.Thread):
                 if l != s.line: s.line = l; print('\r' + l.ljust(59) if s.tty else l, end='' if s.tty else '\n', flush=True)
 FINISH, PICTURE, STRIP, LIST, COPY = 'Finishing iOS after its first start, once', 'Saving its wallpaper, once', 'Making a slim system, once for this iOS', 'Starting it, so that iOS lists its apps anew, once', 'Copying its files'
 def ahead(clean, slim):
-    """The steps of a new device, with the seconds each takes: measured on the PC this is made on, for Linux less often."""
-    long = {FINISH: 400, PICTURE: 160, STRIP: 35, LIST: 245, COPY: 25} if os.name == 'nt' else {FINISH: 150, PICTURE: 60, STRIP: 5, LIST: 100, COPY: 3}; make = slim and not slimmed(clean)
+    """The steps of a new device, with the seconds each takes: measured on the PC this is made on, but for Linux's FINISH and PICTURE, which are guesses."""
+    long = {FINISH: 400, PICTURE: 160, STRIP: 35, LIST: 245, COPY: 25} if os.name == 'nt' else {FINISH: 150, PICTURE: 60, STRIP: 2, LIST: 120, COPY: 1}; make = slim and not slimmed(clean)
     l = ([FINISH] if not migrated(clean) else []) + ([PICTURE] if (make or not migrated(clean)) and not pictured(clean) else []) + ([STRIP, LIST] if make else []) if make or not slim else []
     return [(x, long[x]) for x in l + [COPY]]
 def create(name, source, version=None, kind=None, slim=None, everything=False):

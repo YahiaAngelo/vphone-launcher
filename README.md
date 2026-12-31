@@ -71,11 +71,11 @@ Xcode and Swift projects also need [the Swift tools](docs/APPS.md#set-up-the-swi
 |---|---|---|
 | System | Ubuntu 24.04, Debian 13, Fedora 40, or newer | Windows 11 |
 | Processor | 64-bit Intel or AMD with AVX2 | the same |
-| Graphics | a Vulkan driver | the same |
+| Graphics | a Vulkan driver; tried with NVIDIA and Intel | NVIDIA; Intel's UHD 770 does not work yet, AMD is not tried |
 | Memory | 16 GB should do for one device | 32 GB; 16 GB should do for a slim device |
 | Free disk space | 37 GB to set up, 24 GB of it stays in use | 45 GB to set up, 23 GB of it stays in use |
 
-A running device takes 5 to 6 GB of memory on Linux and 8 to 9 GB on Windows. A [slim device](docs/COMMANDS.md#slim-devices) needs about 40 % less. [The details](docs/INSTALL.md#requirements).
+A running device takes 5 to 6 GB of memory on Linux and 8 to 9 GB on Windows. A [slim device](docs/COMMANDS.md#slim-devices) needs about a third less. [The details](docs/INSTALL.md#requirements).
 
 ## What does not work
 
@@ -88,7 +88,7 @@ It does not replace a real iPhone: try your app on one before you publish it.
 - **Bluetooth, cellular, and IPv6 inside a device.** On Windows its connections still go over IPv6 where a site has it. The camera and the sensors are stand-ins.
 - Some background services of iOS still stop now and then.
 
-Apps by others, as `.ipa` files, that were tried on Windows: VLC (plays videos, with OpenGL), Saber (Flutter) and osu! (.NET, with the Realm database).
+Apps by others, as `.ipa` files, that were tried on Linux and Windows: VLC (plays videos, with OpenGL), Saber (Flutter) and osu! (.NET, with the Realm database; no song was played).
 
 ## What was tried
 
@@ -102,7 +102,7 @@ Apps by others, as `.ipa` files, that were tried on Windows: VLC (plays videos, 
 
 The app offers 63 iPhones and iPads, from the iPhone 11 on, with iOS and iPadOS 26.0 to 27.3. The others are marked "Untested" and may not start.
 
-All of it on one PC: Intel i7-14700K, 64 GB, NVIDIA RTX 4080 SUPER, with Omarchy (Arch) and Windows 11. AMD and Intel graphics and smaller PCs were not tried. On Ubuntu 24.04, Debian 13 and Fedora 40 the
+All of it on one PC: Intel i7-14700K, 64 GB, NVIDIA RTX 4080 SUPER, with Omarchy (Arch) and Windows 11. On Linux its processor's own Intel graphics (UHD 770) was tried too: Settings scrolls with 81 to 86 frames a second, on the NVIDIA card with 117 to 119. On Windows the same Intel graphics **does not work yet**: the device stays at the Apple logo. AMD graphics and smaller PCs were not tried. On Ubuntu 24.04, Debian 13 and Fedora 40 the
 package was installed and the app opened, in containers, without starting a device. On Omarchy the installed package also made a device and ran apps on it. Tell us how it goes on yours.
 
 ## vPhone Launcher or vphone-linux?

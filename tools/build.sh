@@ -1,7 +1,8 @@
 #!/bin/bash
 # tools/build.sh NAME: builds tools/NAME/NAME.c for the phone (no SDK), to build/NAME/NAME
 R=$(cd "$(dirname "$(realpath "$0")")/.." && pwd); cd "$R/tools/$1" || exit 1; B=$R/build/$1; mkdir -p "$B"
-python3 -I - $1 $B <<'P'
+PY=python3; python3 -c "" 2> /dev/null || PY=python            # on Windows python3 may be only a link to the Store
+$PY -I - $1 $B <<'P'
 import re,sys
 s=open(sys.argv[1]+'.c').read(); B=sys.argv[2]+'/'
 def tbd(f,inst,syms): open(B+f,'w').write("--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64-ios ]\ninstall-name: '%s'\nexports:\n  - targets: [ arm64-ios ]\n    symbols: [ %s ]\n...\n"%(inst,', '.join('_'+x for x in sorted(syms)) or '_none'))

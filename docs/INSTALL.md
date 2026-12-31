@@ -6,7 +6,7 @@
 |---|---|---|
 | System | x86-64 with glibc 2.39 or newer: Ubuntu 24.04, Debian 13, Fedora 40 or later | Windows 11, x86-64 |
 | Processor | Intel or AMD with AVX2 and F16C | the same |
-| Graphics | a Vulkan driver | the same |
+| Graphics | a Vulkan driver; tried with NVIDIA and Intel | the same; tried with NVIDIA. With Intel's UHD 770 the device stays at the Apple logo |
 | Memory | about 5 GB for each running device. Tried with 64 GB only; 16 GB should do for one | 8 to 9 GB for each running device (the app shows only the part that its programs hold, 4 to 5 GB). Tried with 64 GB only. Windows also counts what is only promised, some 16 GB: 32 GB, or a large page file |
 | Disk, to set up | 37 GB, or 26 GB if you have Apple's file. Another model with the same version: 22 GB, or 11 GB. Disks other than btrfs and XFS: 8 GB more | 45 GB, or 34 GB if you have Apple's file |
 | Disk, afterwards | 24 GB for each iOS version; on btrfs or XFS some 8 GB for another model with the same version. A device costs almost nothing at first on btrfs or XFS, 3 to 6 GB on others | 23 GB for each iOS version, and 3 to 6 GB for each device |
@@ -14,7 +14,7 @@
 
 From 4.5 GB on (3 GB on Windows, which adds some memory of its own for every program), programs of iOS that have nothing to do are ended, as on a real iPhone.
 
-With less memory, make the device [slim](COMMANDS.md#slim-devices): on Windows it took 5 GB instead of 8.7, and 8.3 GB of what is promised instead of 13.4; on Linux 3.2 GB instead of 6.1 with the same three apps opened. The app suggests it on a computer with less than 24 GB. Not tried yet on one with 16 GB, but like one: on Windows with all but 10 GB of the memory taken away, a slim device with two apps left 6 GB free. A normal one ran too, with four apps, but left less than 1 GB.
+With less memory, make the device [slim](COMMANDS.md#slim-devices): on Windows it took 5 GB instead of 8.7, and 8.3 GB of what is promised instead of 13.4; on Linux 4.8 GB instead of 7.4 with the same three apps opened. The app suggests it on a computer with less than 24 GB. Not tried yet on one with 16 GB, but like one: on Windows with all but 10 GB of the memory taken away, a slim device with two apps left 6 GB free. A normal one ran too, with four apps, but left less than 1 GB.
 
 ## Windows
 

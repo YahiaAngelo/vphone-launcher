@@ -275,6 +275,7 @@ struct pollfd { int fd; short events, revents; };
 #define EPOLLHUP 16u
 #define EPOLLRDHUP 0x2000u
 #define EPOLLONESHOT (1u << 30)
+#define EPOLLET (1u << 31)
 #define EPOLL_CLOEXEC 02000000
 #define EPOLL_CTL_ADD 1
 #define EPOLL_CTL_DEL 2

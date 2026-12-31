@@ -49,6 +49,7 @@ FileP file_new(File::Kind k, HANDLE h, int fl, S path = "");
 short posix_ready(File &f, short want); bool posix_ended(File &f); int posix_pidfd(int pid); int posix_pidfd_getfd(int pidfd, int fd); u32 posix_win(int pid); int posix_pid(u32 win); HANDLE posix_root(); void posix_publish(int fd, FileP f);   // POLLIN and so on; Windows' process numbers; the first process, which keeps handles that are on their way
 i64 pipe_io(File &f, void *p, size_t n, bool out); int pipe_pair(HANDLE &r, HANDLE &w, bool messages); bool pipe_wait(HANDLE h, int ms); i64 sock_io(File &f, void *p, size_t n, int flags, bool out);   // pipe_wait: until there is something to read; false: EINTR
 FileP fifo_open(const S &p, const S &name, int fl); i64 fifo_io(File &f, void *p, size_t n, bool out); u32 fifo_has(File &f);      // a pipe with a name (mkfifo)
+void posix_wrote();                                                                           // into a pipe, by this process
 void posix_closed(const FileP &f);                                                            // a number of it was closed
 bool posix_proc(const S &p, S &text);                                                         // what a file of /proc says
 // Waits with an exact end. Windows' counter of milliseconds (GetTickCount64) moves in steps of 15.6, which made iOS's display tick unevenly

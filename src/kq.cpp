@@ -30,7 +30,7 @@ static_assert(sizeof(Kev) == 72);
 enum : u16 { ADD = 1, DEL = 2, ENABLE = 4, DISABLE = 8, ONESHOT = 16, CLEAR = 32, RECEIPT = 64, DISPATCH = 128, SPECIFIC = 256, VANISHED = 512, EVERR = 0x4000, EVEOF = 0x8000 };
 enum : u32 { F_IMMEDIATE = 1, F_ERRORS = 2, F_STACK = 8, F_WORKQ = 0x20, F_WORKLOOP = 0x400, F_MUST = 0x20000, F_MUSTNOT = 0x40000 };
 enum : u32 { WL_REQUEST = 1, WL_WAIT = 4, WL_WAKE = 8, WL_IPC = 0x80000000u, WL_END = 0x20, WL_DISCOVER = 0x80, WL_IGNORE = 0x100 };
-struct Kq; struct Knote { Kev k; Kq *kq; u64 serial; bool enabled = true, active = false, gone = false, defer = false, woken = false; u32 waiters = 0; u32 off = 0, told = 0; i64 odata = 0; u16 oflags = 0; Port *port = nullptr; int fd = -1; u64 when = 0; };
+struct Kq; struct Knote { Kev k; Kq *kq; u64 serial; bool enabled = true, active = false, gone = false, defer = false, woken = false, again = false; u32 waiters = 0; u32 off = 0, told = 0; i64 odata = 0; u16 oflags = 0; Port *port = nullptr; int fd = -1; u64 when = 0; };
 struct Kq { int type = 0, fd = -1; u64 id = 0; std::list<Knote *> notes; std::condition_variable_any cv; std::set<u32> asked; bool manager = false; u32 owner = 0, server = 0; };
 static std::recursive_mutex g_mu; static std::map<int, Kq *> g_files; static std::map<u64, Kq *> g_loops; static Kq g_wq{.type = 1};
 static std::map<u64, Knote *> g_live; static u64 g_serial;
@@ -109,11 +109,14 @@ static void drop(Knote *n) {
     if (n->port) { Locked l; Port *p = n->port; n->port = nullptr; bool more = false; for (auto &[s, m] : g_live) more |= m->port == p; if (!more) p->watched = false; port_unref(p); }
     if (n->waiters) { n->woken = true; n->kq->cv.notify_all(); } else delete n;
 }
+// Who asks with CLEAR hears of new bytes only, also while the old ones lie there unread: Realm never empties its pipe, and was told of it without end. Linux can wait for that; what Windows has in its place (events.cpp) can for pipes, and refuses the rest, which are told of again as long as they are ready.
+static bool edge(Knote *n) { return !n->again && n->k.filter == -1 && (n->k.flags & (CLEAR | DISPATCH | ONESHOT)) == CLEAR; }
 static int watch_fd(Knote *n, u32 events, int src) {
-    need_events(); n->fd = src >= 0 ? src : fcntl((int)n->k.ident, F_DUPFD_CLOEXEC, 5000); if (n->fd < 0) return EBADF; epoll_event e{events | EPOLLONESHOT, {.u64 = n->serial}};
-    if (epoll_ctl(g_ep, EPOLL_CTL_ADD, n->fd, &e)) { if (errno == EPERM) { n->active = true; return 0; } return errno; } return 0;
+    need_events(); n->fd = src >= 0 ? src : fcntl((int)n->k.ident, F_DUPFD_CLOEXEC, 5000); if (n->fd < 0) return EBADF; epoll_event e{events | (edge(n) ? (u32)EPOLLET : (u32)EPOLLONESHOT), {.u64 = n->serial}};
+    if (int bad = epoll_ctl(g_ep, EPOLL_CTL_ADD, n->fd, &e); bad && errno == EINVAL && edge(n)) { n->again = true; e.events = events | (u32)EPOLLONESHOT; bad = epoll_ctl(g_ep, EPOLL_CTL_ADD, n->fd, &e); if (bad && errno != EPERM) return errno; if (bad) n->active = true; }
+    else if (bad) { if (errno == EPERM) { n->active = true; return 0; } return errno; } return 0;
 }
-static void rearm(Knote *n) { if (n->fd >= 0) { epoll_event e{(n->k.filter == -13 ? (n->k.fflags & ~n->told & 0x800 ? (u32)EPOLLOUT : 0u) | (n->k.fflags & ~n->told & 2 ? (u32)EPOLLRDHUP : 0u) : n->k.filter == -2 ? EPOLLOUT : EPOLLIN | (n->k.filter == -5 ? 0u : (u32)EPOLLRDHUP)) | (u32)EPOLLONESHOT, {.u64 = n->serial}}; if (epoll_ctl(g_ep, EPOLL_CTL_MOD, n->fd, &e)) n->active = true; } }
+static void rearm(Knote *n) { if (n->fd >= 0) { epoll_event e{(n->k.filter == -13 ? (n->k.fflags & ~n->told & 0x800 ? (u32)EPOLLOUT : 0u) | (n->k.fflags & ~n->told & 2 ? (u32)EPOLLRDHUP : 0u) : n->k.filter == -2 ? EPOLLOUT : EPOLLIN | (n->k.filter == -5 ? 0u : (u32)EPOLLRDHUP)) | (edge(n) ? (u32)EPOLLET : (u32)EPOLLONESHOT), {.u64 = n->serial}}; if (epoll_ctl(g_ep, EPOLL_CTL_MOD, n->fd, &e)) n->active = true; } }
 extern std::atomic<bool> g_noted[5000];
 static int attach(Knote *n) {                     // a Linux errno, or 0
     if ((n->k.filter >= -2 || n->k.filter == -4 || n->k.filter == -13) && n->k.ident < 5000) g_noted[n->k.ident] = true;
@@ -186,7 +189,7 @@ static int collect(Kq *q, Kev *out, int max, u32 only, u64 data, u64 *resid, boo
         if (n->k.filter == -6 || n->k.filter == -7 || (n->k.flags & CLEAR)) n->odata = 0;
         if (n->k.filter != -17 && (n->k.filter != -10 || (n->k.flags & CLEAR))) n->active = still; if (n->k.filter == -10 && (n->k.flags & CLEAR)) n->off = 0; if (n->k.filter == -17) n->active = false;
         if (n->k.filter == -5) { if (o.fflags & 0x80000000u) o.flags |= ONESHOT; else n->off = 0; }
-        if (o.flags & ONESHOT) { if ((n->k.flags & (DISPATCH | SPECIFIC)) == (DISPATCH | SPECIFIC)) { n->defer = true; n->enabled = n->active = false; } else drop(n); } else { if (n->k.flags & DISPATCH) n->enabled = false; else if (n->fd >= 0) rearm(n); }
+        if (o.flags & ONESHOT) { if ((n->k.flags & (DISPATCH | SPECIFIC)) == (DISPATCH | SPECIFIC)) { n->defer = true; n->enabled = n->active = false; } else drop(n); } else { if (n->k.flags & DISPATCH) n->enabled = false; else if (n->fd >= 0 && !edge(n)) rearm(n); }
     }
     return c;
 }

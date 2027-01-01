@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 #ifdef IOSNATIVE                                                                                  // with the engine: its own table of open files (src/windows/posix)
-extern "C" void *posix_handle(int fd); extern bool (*posix_reachable)(uint64_t, uint64_t); extern void (*posix_gone)(int); extern bool (*posix_halted)(int); static bool halted(int); static const bool g_joined = (posix_reachable = os_reachable, posix_gone = os_process_gone, posix_halted = halted, true);
+extern "C" void *posix_handle(int fd); extern bool (*posix_reachable)(uint64_t, uint64_t); extern void (*posix_gone)(int); extern bool (*posix_halted)(int); static bool halted(int); extern bool (*posix_shorten)(void *, long long); static bool shorten(void *, long long); static const bool g_joined = (posix_shorten = shorten, posix_reachable = os_reachable, posix_gone = os_process_gone, posix_halted = halted, true);
 #else
 #include <io.h>
 static void *posix_handle(int fd) { return (void *)_get_osfhandle(fd); }
@@ -218,6 +218,28 @@ bool os_map_file(u64 at, u64 size, int prot, int fd, u64 off, int flags) {
     if (len) { if (own) s = CreateFileMappingA(f, nullptr, PAGE_WRITECOPY, 0, 0, nullptr); else { s = CreateFileMappingA(f, nullptr, PAGE_READWRITE, 0, 0, nullptr); if (!s && !(prot & 2)) s = CreateFileMappingA(f, nullptr, PAGE_READONLY, 0, 0, nullptr); } if (!s) return fail(EACCES); }
     Change c; if (!ready(at, size, flags)) { const int e = errno; if (s) CloseHandle(s); return fail(e); } return len ? view(at, at + size, prot, s, off, len, own) : empty(at, at + size, prot, own ? PRIVATE : SHARED);
 }
+#ifdef IOSNATIVE
+// A file that is mapped cannot be made shorter on Windows, and iOS does just that (Spotlight empties its index so). So our own views of it are taken away meanwhile. What lies behind the new end is empty memory then: Linux would end a program that
+// looks there, and would show what is written there later, which this does not. Another program's view still forbids it.
+static bool shorten(void *f, long long n) {
+    FILE_END_OF_FILE_INFO z; z.EndOfFile.QuadPart = n; auto cut = [&] { return SetFileInformationByHandle(f, FileEndOfFileInfo, &z, sizeof z) != 0; }; if (cut()) return true; DWORD err = GetLastError(); if (err != ERROR_USER_MAPPED_FILE) return false;
+    BY_HANDLE_FILE_INFORMATION me; if (!GetFileInformationByHandle(f, &me)) return false; HANDLE g = ReOpenFile(f, GENERIC_READ | GENERIC_WRITE, 7, 0); if (g == INVALID_HANDLE_VALUE) g = ReOpenFile(f, GENERIC_READ, 7, 0); if (g == INVALID_HANDLE_VALUE) { SetLastError(err); return false; }
+    struct Was { u64 at, len, off; std::shared_ptr<Section> own; }; std::vector<Was> all; bool ok = true; { Change c;
+        for (auto i = g_ents.begin(); i != g_ents.end(); ++i) { const auto &v = i->second.v; if (!v || (!all.empty() && all.back().at == v->at)) continue; wchar_t w[1100] = L"\\\\?\\GLOBALROOT"; if (!GetMappedFileNameW(GetCurrentProcess(), (void *)v->at, w + 14, 1024)) continue;
+            const HANDLE h = CreateFileW(w, FILE_READ_ATTRIBUTES, 7, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr); if (h == INVALID_HANDLE_VALUE) continue; BY_HANDLE_FILE_INFORMATION x; const bool same = GetFileInformationByHandle(h, &x) && x.nFileIndexLow == me.nFileIndexLow && x.nFileIndexHigh == me.nFileIndexHigh && x.dwVolumeSerialNumber == me.dwVolumeSerialNumber; CloseHandle(h); if (same) all.push_back({v->at, v->len, v->off, nullptr}); }
+        auto ents = [&](const Was &w, auto &&fn) { for (auto i = at_or_after(w.at); i != g_ents.end() && i->first < up(w.at + w.len); ++i) fn(i->first, i->second); };
+        for (Was &w : all) { DWORD old; bool copy = false; ents(w, [&](u64 a, Ent &e) { copy = e.v->copy; VirtualProtect((void *)a, e.end - a, PAGE_READONLY, &old); }); if (!copy) continue;                                                            // nobody writes any more: who does, waits
+            const u64 size = up(w.len); const HANDLE h = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, size >> 32, (DWORD)size, nullptr); void *to = h ? MapViewOfFile(h, FILE_MAP_WRITE, 0, 0, 0) : nullptr; if (to) { memcpy(to, (void *)w.at, size); UnmapViewOfFile(to); w.own = std::make_shared<Section>(h); } else { if (h) CloseHandle(h); ok = false; } }      // a view whose writes stay ours keeps what it shows
+        if (!ok || all.empty()) { for (Was &w : all) ents(w, [](u64 a, Ent &e) { guard(a, e); }); CloseHandle(g); SetLastError(ok ? err : ERROR_NOT_ENOUGH_MEMORY); return false; }
+        for (Was &w : all) { if (!UV2(GetCurrentProcess(), (void *)w.at, MEM_PRESERVE_PLACEHOLDER)) stop("cannot take a view of a file away"); ents(w, [](u64, Ent &e) { e.v = nullptr; }); }
+        ok = cut(); err = GetLastError();
+        for (Was &w : all) { const u64 end = up(w.at + w.len), has = !ok ? w.len : (u64)n > w.off ? std::min(w.len, (u64)n - w.off) : 0, mid = up(w.at + has); split(mid);
+            if (has) { std::shared_ptr<Section> s = w.own; if (!s) { HANDLE h = CreateFileMappingA(g, nullptr, PAGE_READWRITE, 0, 0, nullptr); if (!h) h = CreateFileMappingA(g, nullptr, PAGE_READONLY, 0, 0, nullptr); if (!h) stop("cannot map a file again"); s = std::make_shared<Section>(h); }
+                const auto v = std::make_shared<View>(View{w.at, has, w.own ? 0 : w.off, s, false}); if (!put_view(v)) stop("cannot place a file again"); ents({w.at, has, 0, nullptr}, [&](u64 a, Ent &e) { e.v = v; if (!guard(a, e)) stop("cannot protect a file again"); }); }
+            if (mid < end && (!one_hole(mid, end) || !VA2(nullptr, (void *)mid, end - mid, MEM_RESERVE | MEM_REPLACE_PLACEHOLDER, PAGE_READWRITE, nullptr, 0))) stop("no memory behind the end of a file"); } }
+    CloseHandle(g); SetLastError(err); return ok;
+}
+#endif
 bool os_map_region(u64 at, u64 size, int prot, u64 off, bool own) {
     size = up(size); if (off % K4 || off + size > g_region.size) return fail(EINVAL); if ((own || size < 4 << 20) && !region_promise(g_region.at + off, g_region.at + off + size)) return fail(ENOMEM);   // a page has to be there before it is copied
     // The pages of a large block come when they are touched (on_fault): Safari shares 512 MB for the code of each web page, of which it uses little. One that somebody else brings may be written here even where `prot` forbids it.

@@ -148,13 +148,15 @@ static void list(File &f) {
 }
 static int set_mode(const S &p, mode_t m) { char b[8]; const int n = sprintf(b, "%o", m & 07777); return (m & 07777) == 0755 ? (no_stream(p, "ios.mode"), errno = 0, 0) : set_stream(p, "ios.mode", b, n); }
 
+extern bool (*posix_shorten)(void *, long long);
+static bool set_length(HANDLE h, i64 n) { FILE_END_OF_FILE_INFO z; z.EndOfFile.QuadPart = n; return SetFileInformationByHandle(h, FileEndOfFileInfo, &z, sizeof z) || (GetLastError() == ERROR_USER_MAPPED_FILE && posix_shorten && posix_shorten(h, n)); }
 static int open_at(int d, const char *path, int fl, mode_t mode) {
     S p = full_path(d, path), q; if (p.empty()) return -1; const bool cx = fl & O_CLOEXEC; if (special(p, q)) { if (q.empty()) return bad(ENOENT); if (p.compare(0, g_proc.size(), g_proc) == 0 && device(q) != File::DISK) { const FileP f = file_of(atoi(p.c_str() + g_proc.size())); return f ? file_put(f, cx) : -1; } p = q; }
     if (const auto k = device(p); k != File::DISK) { HANDLE h = INVALID_HANDLE_VALUE; if (k == File::CONSOLE && (h = CreateFileW(fl & 3 ? L"CONOUT$" : L"CONIN$", GENERIC_READ | GENERIC_WRITE, 3, nullptr, OPEN_EXISTING, 0, nullptr)) == INVALID_HANDLE_VALUE) return bad(ENXIO); return file_put(make(k, h, fl & ~O_CLOEXEC, p), cx); }
     if (!drive(p)) return bad(ENOENT); DWORD a = 0; p = resolve(p, !(fl & (O_NOFOLLOW | O_EXCL)), &a); if (p.empty()) return -1; const W w = win_path(p); if (!a) a = look(p); const bool there = a != INVALID_FILE_ATTRIBUTES, dir = there && a & FILE_ATTRIBUTE_DIRECTORY; if (!there && !(fl & O_CREAT)) return bad_path(p);
     if (there && fl & O_CREAT && fl & O_EXCL) return bad(EEXIST); if (there && is_link(a, w) && !(fl & O_PATH)) return bad(ELOOP); if (dir && (fl & 3 || fl & O_CREAT)) return bad(EISDIR); if (there && !dir && fl & O_DIRECTORY) return bad(ENOTDIR);
     const DWORD acc = fl & O_PATH ? FILE_READ_ATTRIBUTES : dir ? FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE : ((fl & 3) != O_WRONLY ? GENERIC_READ : 0) | (fl & 3 ? GENERIC_WRITE : 0) | FILE_READ_ATTRIBUTES; const HANDLE h = open_win(w, acc, fl & O_CREAT ? fl & O_EXCL ? CREATE_NEW : OPEN_ALWAYS : OPEN_EXISTING, false); if (h == INVALID_HANDLE_VALUE) return bad_win(); const bool made = !there;
-    if (fl & O_TRUNC && fl & 3 && there) { FILE_END_OF_FILE_INFO z{}; if (!SetFileInformationByHandle(h, FileEndOfFileInfo, &z, sizeof z)) { const int e = win_errno(); CloseHandle(h); return bad(e); } } if (made) set_mode(p, mode & ~g_umask);
+    if (fl & O_TRUNC && fl & 3 && there) { if (!set_length(h, 0)) { const int e = win_errno(); CloseHandle(h); return bad(e); } } if (made) set_mode(p, mode & ~g_umask);
     if (LARGE_INTEGER z; there && !dir && !(fl & O_PATH) && GetFileSizeEx(h, &z) && !z.QuadPart) { char m[8]; const int e = errno; const bool fifo = get_stream(p, "ios.socket", m, sizeof m) == 4 && !memcmp(m, "fifo", 4); errno = e; if (fifo) { BY_HANDLE_FILE_INFORMATION i; const bool ok = GetFileInformationByHandle(h, &i); CloseHandle(h); if (!ok) return bad(EIO); char n[64]; sprintf(n, "%lx-%lx-%lx", i.dwVolumeSerialNumber, i.nFileIndexHigh, i.nFileIndexLow); const FileP f = fifo_open(p, n, fl & ~(O_CREAT | O_EXCL | O_TRUNC | O_CLOEXEC)); return f ? file_put(f, cx) : -1; } }
     return file_put(make(fl & O_PATH ? File::PLACE : dir ? File::DIR : File::DISK, h, fl & ~(O_CREAT | O_EXCL | O_TRUNC | O_CLOEXEC), p), cx);
 }
@@ -230,7 +232,7 @@ static int statfs_of_path(const S &p, struct statfs *s) { memset(s, 0, sizeof *s
 int statfs(const char *p, struct statfs *s) { struct stat t; if (stat(p, &t)) return -1; return statfs_of_path(name_of(p, true), s); }
 int fstatfs(int fd, struct statfs *s) { PATH(p, name_of(fd)); return statfs_of_path(p, s); }
 int statvfs(const char *p, struct statvfs *v) { struct statfs s; if (statfs(p, &s)) return -1; memset(v, 0, sizeof *v); v->f_bsize = v->f_frsize = 4096; v->f_blocks = s.f_blocks; v->f_bfree = s.f_bfree; v->f_bavail = s.f_bavail; v->f_files = s.f_files; v->f_ffree = v->f_favail = s.f_ffree; v->f_namemax = 255; return 0; }
-int ftruncate(int fd, off_t n) { const FileP f = file_of(fd); if (!f) return -1; if (n < 0 || f->kind != File::DISK || !(f->fl & 3)) return bad(EINVAL); FILE_END_OF_FILE_INFO z; z.EndOfFile.QuadPart = n; return SetFileInformationByHandle(f->h, FileEndOfFileInfo, &z, sizeof z) ? 0 : bad_win(); }
+int ftruncate(int fd, off_t n) { const FileP f = file_of(fd); if (!f) return -1; if (n < 0 || f->kind != File::DISK || !(f->fl & 3)) return bad(EINVAL); return set_length(f->h, n) ? 0 : bad_win(); }
 int truncate(const char *p, off_t n) { const int f = open(p, O_WRONLY); if (f < 0) return -1; const int r = ftruncate(f, n), e = errno; close(f); errno = e; return r; }
 int fsync(int fd) { const FileP f = file_of(fd); return !f ? -1 : f->kind != File::DISK || !(f->fl & 3) || FlushFileBuffers(f->h) ? 0 : bad_win(); }
 int fdatasync(int fd) { return fsync(fd); }

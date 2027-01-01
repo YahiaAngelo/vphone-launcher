@@ -298,7 +298,7 @@ On December 31, 2026, what was changed on Linux after pull request 8, same PC (N
 | A pipe with old bytes | Before: `FILES BAD: old bytes are told of again`. Now `FILES OK`. osu!'s first page after its first start: 21 s, before 23 s, so it was never black for minutes here. At its first page it keeps 3.6 cores busy instead of 4 |
 | As before | `examples/Hello`, `THREADS OK`, `XCODE OK`, Saber, `posixtest` 1206 of 1206; on Linux (WSL) the engine builds and `posixtest` says 1173 of 1173 |
 | Ten minutes of use | Settings, Safari with two pages, Home, an app, ten rounds on a normal iPhone 16. The first time the phone stopped, see below; after the fix it ran through. Safari played an MP4 with sound |
-| Intel graphics | UHD 770, driver 32.0.101.7085: does not work, see below |
+| Intel graphics | UHD 770, driver 32.0.101.7085: does not work (since January 1, 2027, most starts do), see below |
 
 **Many pages in Safari ended the whole phone** ("the shared region is full"), in 0.2.0 and on Linux too. Safari keeps 512 MB of the shared region for the code of each page's process, and the allocator, which knew only powers of two, made 1 GB of it: the region has 16. Now a large block takes what it needs (`sh_size`, `src/ipc.cpp`), and with less than
 6 GB left the page longest out of sight is ended (`keep_small`, `src/proc.cpp`), as iOS does it; Safari loads it again when it is looked at. 45 pages in a row, one every 4 s, leave more than 3 GB. On Linux 25 pages, one every 3 s, ended eight old ones and left 3.7 GB; the first page loaded again and scrolled.
@@ -324,6 +324,21 @@ On Windows, the same day, two new normal iPhones 16 side by side, one with the e
 **Intel graphics: the picture stays at the Apple logo.** The first drawings go well, then `vkQueueSubmit` says `ERROR_DEVICE_LOST`. The library makes the device again, but the pictures from before are gone, and iOS does not draw them anew. One of some twenty starts got through. Windows' own log has no hang of the card. It
 comes with quite different work (drawing, computing, copying), nearly always with a piece of the iPhone's memory that the card was given just before (`VK_EXT_external_memory_host`); without that extension nothing is lost, but nothing can be shown either. What it is not: the pixel interlock, local reads, or feedback loops; memory that is not there yet; submitting,
 allocating and freeing at the same time; the import's alignment. On Linux the same card works, with Mesa's driver. Next: Vulkan's validation layer, a newer driver, and a small program of its own that does nothing but such imports.
+
+**Intel graphics on January 1, 2027: most starts get through, but it is not reliable.** UHD 770, driver 32.0.101.7085. Two changes in the GPU library (`metal2vulkan.windows.patch`):
+
+- Memory that is freed waits until the work submitted before it is done. The library had this for MoltenVK (`FreedAddressMemoryFailsPendingWork`); Intel's Windows driver is now in that table. Waiting for the card before each free, or after each import, made the starts work, a pause of 3 ms did not.
+- A `Depth16Unorm` picture with several samples is copied from and to memory. The library refused it, as the driver was not measured, and the GPU's part ended; Maps, and the widget of it, do such copies. Measured now: all 65536 codes are kept, with 2 and with 4 samples.
+
+| Test, on Intel | Card lost |
+|---|---|
+| Before, slim iPhone 16, start | in nearly every start |
+| Slim: start, Settings, Photos, Calendar, Maps, Health | in 2 of 5 runs, once at the Apple logo |
+| Normal iPhone 16: start, Settings, Photos, Calendar, Maps | in 6 of 7 runs, mostly as Maps opens |
+| The same on the NVIDIA card, twice round | never, in 2 runs |
+
+What is left is a loss by chance, so one good run says nothing: take five or more. With each submission waited for before the next, the loss comes at once (never after a wait of 1.5 s, so it is no endless shader), and in copies: in 3 of 3 such runs in the one of Maps' full picture with 4 samples. By themselves, in a small program, these do no harm: imports of stitched memory, 3000 of them; copies that end at an import's last byte; `vkCmdCopyImage` between pictures with 4 samples and different formats. What does not help: 64 KB or 1 MB more memory
+behind each import; the other memory type; a pause of 10 ms after each allocation; no pipeline libraries; no memory priorities; no local reads, feedback loops and pixel interlock (3 of 8 runs lost). A trap: the GPU's part gets only variables whose names begin with `IOSRUN_`, `REIMS_`, `M2V_`, `METAL2VULKAN_` or `VK_`; a switch with another name does nothing. Next: Vulkan's validation layer, a newer driver, and which copies of several samples it is.
 
 ### On December 26, 2026
 

@@ -2110,3 +2110,33 @@ index dd766c9..aa646ea 100644
              again: None,
              naming: Naming::New,
          });
+diff --git a/crates/metal2vulkan/src/device/driver_facts.rs b/crates/metal2vulkan/src/device/driver_facts.rs
+index 56398a1..2b9b04e 100644
+--- a/crates/metal2vulkan/src/device/driver_facts.rs
++++ b/crates/metal2vulkan/src/device/driver_facts.rs
+@@ -1839,6 +1839,12 @@ const DYNAMIC_RESTART_WARNING: DriverDiagnostic = DriverDiagnostic {
+ ///   a venue this project no longer has, and Homebrew's stock MoltenVK here is 1.4.2. A reading
+ ///   from another GPU on another driver release cannot carry this row.
+ ///
++/// - Intel's Windows driver 32.0.101.7085 on the UHD Graphics 770, Windows 11, 2027-01-01, by a
++///   program of its own that does the same with 2 and with 4 samples: 65536 different reads,
++///   **0** not the code over 65535, **0** changed when stored again. Listed for every GPU of the
++///   driver, though one is measured: the refusal ends the program that draws for iOS (its Maps
++///   copies such depths), and a code changed would be one step of a depth.
++///
+ /// Probed and not listed, since no 16-bit depth's draw is taken there: ANV (the Iris Xe RPL-P),
+ /// RADV (the 780M), both Mesa 26.2.4, NVIDIA's 615.71.09 on the RTX 3090, and MoltenVK 1.4.1 on
+ /// the M4 kept every code too, each first read exactly the code over 65535. ANV, RADV and lavapipe
+@@ -2218,6 +2224,12 @@ pub(crate) const MEASURED: &[Measured<DriverFact>] = &[
+         device: Some(APPLE9),
+         ..moltenvk_on_apple(DriverFact::FragmentDepthKeepsDepth16Codes)
+     },
++    Measured {
++        fact: DriverFact::FragmentDepthKeepsDepth16Codes,
++        driver: DriverId::INTEL_PROPRIETARY_WINDOWS,
++        vendor: None,
++        device: None,
++    },
+     mesa_on(
+         DriverFact::SampledFetchRecoversCodes,
+         DriverId::MESA_RADV,

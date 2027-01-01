@@ -726,6 +726,35 @@ index c7e5af1..66261f7 100644
      pub(super) payload: Option<crate::memory::Payload>,
  }
  
+diff --git a/crates/metal2vulkan-runtime/src/driver_defects.rs b/crates/metal2vulkan-runtime/src/driver_defects.rs
+index f584a3c..22306ef 100644
+--- a/crates/metal2vulkan-runtime/src/driver_defects.rs
++++ b/crates/metal2vulkan-runtime/src/driver_defects.rs
+@@ -295,6 +295,12 @@ pub(super) struct Affected {
+ ///   submitted before it completed (`freed_memory.rs`), the program's own submissions through
+ ///   `CommandQueue::with_vk_queue` among them (a mark after each use signals a timeline of its
+ ///   own).
++/// - Intel's Windows driver (`INTEL_PROPRIETARY_WINDOWS`): with host memory imported and freed
++///   while work is pending, a `vkQueueSubmit` soon fails `VK_ERROR_DEVICE_LOST`. Measured on a
++///   UHD Graphics 770 under driver 32.0.101.7085 on Windows 11, by starting iOS under vPhone
++///   Launcher: lost in nearly every start, in neither of 2 whose every `vkFreeMemory` came after
++///   a `vkDeviceWaitIdle`, and in both of 2 that only slept 3 ms after each import. What the
++///   driver does wrong is not known: only that the wait helps.
+ ///
+ /// `DestroyedAddressBufferFailsSubmission`:
+ /// - MoltenVK (`MOLTENVK`): on an Apple GPU, device memory of private or shared storage is a Metal
+@@ -739,6 +745,11 @@ pub(super) const AFFECTED: &[Affected] = &[
+         driver: DriverId::MOLTENVK,
+         clean: &[],
+     },
++    Affected {
++        defect: RuntimeDriverDefect::FreedAddressMemoryFailsPendingWork,
++        driver: DriverId::INTEL_PROPRIETARY_WINDOWS,
++        clean: &[],
++    },
+     Affected {
+         defect: RuntimeDriverDefect::DestroyedAddressBufferFailsSubmission,
+         driver: DriverId::MOLTENVK,
 diff --git a/crates/metal2vulkan-runtime/src/exported_memory.rs b/crates/metal2vulkan-runtime/src/exported_memory.rs
 index b85a710..9ca40b5 100644
 --- a/crates/metal2vulkan-runtime/src/exported_memory.rs

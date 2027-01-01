@@ -377,14 +377,23 @@ def ready(wait=60):
     try:                                                                        # up for a while: that it answers at all is enough. The question below is most of a second of the phone's work
         if time.time() - os.path.getmtime(D + '/boot') > 120: c = Phone(3); c.request('GET', '/'); c.getresponse().read(); return
     except (OSError, http.client.HTTPException): pass
-    t, end = 5, time.monotonic() + wait * 7                                          # iOS goes on with a question that nobody waits for any more, and many of them stop it: so each one gets more time than the last
-    while time.monotonic() < end:
-        was = time.monotonic()
-        try: return ask('apps.foreground', t)
-        except ConnectionError:
-            if not runs(): die('the phone has stopped')
-            if time.monotonic() - was >= t: t = min(t * 2, 60)
-            time.sleep(.5)
+    import queue, threading; came = queue.Queue(); gap, open_, end = 5, 0, time.monotonic() + wait * 7
+    def one():
+        try: came.put(ask('apps.foreground', wait * 7))
+        except (ConnectionError, SystemExit) as e: came.put(e)
+    while time.monotonic() < end:                                                # iOS may lose a question while it starts, or answer an early one late. So the first stays open while another is asked, each after a longer time than the last: many of them stop it
+        threading.Thread(target=one, daemon=True).start(); open_ += 1; next_ = time.monotonic() + gap
+        while open_ and time.monotonic() < next_:
+            try: r = came.get(timeout=.5)
+            except queue.Empty:
+                if not runs(): die('the phone has stopped')
+                continue
+            if isinstance(r, SystemExit): raise r
+            if not isinstance(r, ConnectionError): return r
+            open_ -= 1
+        if not runs(): die('the phone has stopped')
+        if open_: gap = min(gap * 2, 60)
+        else: time.sleep(.5)                                                     # nobody listens there yet
     die('the phone runs but does not answer')
 def apps(): return ask('apps.list')['apps']                                    # 0.6 s of the phone's work: what is on its disk and in /proc is read here instead
 def running():

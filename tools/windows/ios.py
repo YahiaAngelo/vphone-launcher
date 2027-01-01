@@ -1,7 +1,7 @@
 # What the `ios` command does otherwise on Windows: read by it last, in place of the functions of the same names there.
 import ctypes as C, ctypes.wintypes as W
 R = R.replace('\\', '/'); DATA = DATA.replace('\\', '/'); HOME = DATA + '/devices'; CACHE = R + '/build' if DATA == R else DATA + '/cache'
-BIN = os.environ.get('IOSRUN_BIN') or R + '/build/win'; VIEW = BIN + '/view.exe'; APP = R + '/build/app/vphone.exe'; HIDDEN = 0x08000000                      # no console window
+BIN = os.environ.get('IOSRUN_BIN') or R + '/build/win'; VIEW = BIN + '/view.exe'; APP = R + '/build/app/vphone.exe'; HIDDEN = 0x08000000; LOW = 0x4000                      # no console window; after the PC's other programs
 os.environ['PATH'] = os.pathsep.join([R + '/third/win/llvm/bin', R + '/third/win/qt/bin', os.environ['PATH']])
 for o in (sys.stdout, sys.stderr): o.reconfigure(encoding='utf8', errors='replace')
 _open = open
@@ -84,9 +84,9 @@ class Phone(http.client.HTTPConnection):
         try: r = super().getresponse(); b = r.read()
         finally: s.sock and s.sock.end()
         r.read = lambda: b; return r
-def spawn(cmd, **k):                                                            # goes on when this command and its console have ended
+def spawn(cmd, low=0, **k):                                                            # goes on when this command and its console have ended
     for free in (0x01000000, 0):                                                # out of the caller's job, where that is allowed
-        try: return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, creationflags=HIDDEN | 0x200 | free, **k)
+        try: return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, creationflags=HIDDEN | 0x200 | free | low, **k)
         except PermissionError: pass
     die('Windows does not let the program start')
 QUIET = dict.fromkeys(('DISABLE_VULKAN_OBS_CAPTURE', 'DISABLE_VULKAN_OW_OBS_CAPTURE_V2', 'DISABLE_VULKAN_OW_OVERLAY_LAYER_V2', 'DISABLE_RTSS_LAYER', 'DISABLE_VK_LAYER_VALVE_steam_overlay_1'), '1')      # game recorders and overlays, which Windows loads into every program that uses Vulkan. A phone draws without a window
@@ -95,8 +95,8 @@ def engine():
         try: os.unlink(f)
         except FileNotFoundError: pass
     _open(LOG, 'wb').close(); m = (C.c_uint64 * 8)(64); K.GlobalMemoryStatusEx(m); d = unix(D)
-    e = {**os.environ, **QUIET, 'IOSRUN_DEVICE': d, 'IOSRUN_SYSTEM': unix(S), 'IOSRUN_LOG': d + '/run.log', 'IOSRUN_MEMORY': os.environ.get('MEM') or str((m[1] >> 30) * 3 // 4)}
-    with _open(D + '/start.log', 'wb') as f: spawn([BIN + '/iosrun.exe', '/sbin/launchd'], cwd=R, env=e, stdout=f, stderr=subprocess.STDOUT)
+    e = {**os.environ, **QUIET, 'IOSRUN_DEVICE': d, 'IOSRUN_SYSTEM': unix(S), 'IOSRUN_LOG': d + '/run.log', 'IOSRUN_GENTLE': '1', 'IOSRUN_MEMORY': os.environ.get('MEM') or str((m[1] >> 30) * 3 // 4)}
+    with _open(D + '/start.log', 'wb') as f: spawn([BIN + '/iosrun.exe', '/sbin/launchd'], cwd=R, env=e, stdout=f, stderr=subprocess.STDOUT, low=LOW)      # until it has started (gentle in src/windows/posix/spawn.cpp)
 def look_app(*a): spawn([APP, *a], env={**{k: v for k, v in os.environ.items() if not k.startswith('IOSRUN_')}, 'VPHONE_HOME': R}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def show(): look_app('--phone', os.path.basename(D))
 def apps_window(): look_app()
@@ -115,7 +115,7 @@ def image(notes=None):
         try: os.unlink(x)
         except OSError: pass                                                    # a phone still has it
     e = {**{k: v for k, v in os.environ.items() if k not in ('IOSRUN_DEVICE', 'IOSRUN_TRAIN')}, 'IOSRUN_SYSTEM': unix(S), 'IOSRUN_AOT_BUILD': unix(d + '/list')}
-    r = subprocess.run([BIN + '/iosrun.exe', '/bin/df'], cwd=R, env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace', creationflags=HIDDEN); said = [x for x in (r.stdout + r.stderr).splitlines() if ' blocks' in x or 'rror' in x]     # (not df's own "512-blocks")
+    r = subprocess.run([BIN + '/iosrun.exe', '/bin/df'], cwd=R, env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace', creationflags=HIDDEN | LOW); said = [x for x in (r.stdout + r.stderr).splitlines() if ' blocks' in x or 'rror' in x]     # (not df's own "512-blocks")
     if not os.path.exists(d + '/system.a64'): print('\n'.join(said) or f'ended with {r.returncode:x}', file=sys.stderr); return False
     open(d + '/made-by', 'w').write(hashlib.sha256(_open(BIN + '/iosrun.exe', 'rb').read()).hexdigest()); print('\n'.join(said)); return True
 def current():

@@ -434,6 +434,22 @@ free, by size of block, and which programs hold the pictures.
 The crash of `videocodecd` on pages with video is solved, see "Video".
 The rest of this change is in `src/os_windows.cpp` only.
 
+## Files while a phone starts
+
+One start made some five million calls to Windows' file system, and at any moment 14 threads waited in one: 310 to 450 seconds of waiting in all. Reading was a small part. A million calls only asked whether a name exists, at 150 to 250 microseconds each, for `GetFileAttributes` opens the file, and every open passes the antivirus and waits for the others. Three changes in `src/windows/posix/files.cpp`:
+
+- `NtQueryInformationByName` answers without an open: 17 instead of 151 microseconds with 14 threads. Its answers were compared with the old ones for 35,000 names, with links, missing names and the other case: no difference.
+- A path with a link of WSL's kind in it was looked at part by part, from `C:\Users` on. Now from the phone's or the system's folder on.
+- Rights and owners are streams of the file. Each program remembers them for as long as the file's number and its time of change stay the same.
+
+On the PC of these measurements the lock screen came after 26 to 28 seconds instead of 37 to 41 (iPhone 16, four starts and three, one after the other). Sharing what is remembered between the programs brought nothing that could be measured, and was left out.
+
+What is left: for ten seconds all 28 threads of the processor are busy, with some 560 seconds of work in a start. File calls are about a fifth of it, the antivirus a tenth. So a disk image with a file system of our own could save a few seconds at most, and every tool that reads a phone's folder from outside would have to learn it.
+
+So that the PC stays usable meanwhile, a phone starts below the PC's other programs (`gentle` in `src/windows/posix/spawn.cpp`), and is their equal again when half of the PC has been idle for two seconds, or after a minute. A job of 7 ms in another program took at most 15 ms during two such starts, and up to 49 and 56 ms during two without it. The lock screen came some two seconds later.
+
+Windows' search does not index `AppData`, where the phones are, so it needs no setting.
+
 ## Safari's slow first page
 
 A first page usually takes 5 to 8 s from nothing (Safari has four programs to start), but sometimes took 14 to 25 s. In a slow one nobody worked: Safari waited for the server's certificate. The phone uses IPv4 only, and on the connection this was measured on IPv4 stalls now and then: of 45 connections

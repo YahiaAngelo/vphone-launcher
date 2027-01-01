@@ -23,6 +23,13 @@ static void adopt(int pid, HANDLE h); void posix_child_ended();
 // in one step with the news that the parent has ended: find() looks here before it says that there is no child
 static void take_orphans() { static std::mutex &one = *new std::mutex; std::lock_guard o(one); for (Proc &p : T->p) { const u32 pid = p.pid, up = p.parent; if (!pid || pid == 1 || up <= 1) continue; const Proc *q = slot(up); if (q && q->state != DEAD) continue; const HANDLE h = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, p.win); p.parent = 1; if (h) { adopt(pid, h); continue; } { std::lock_guard l(g_mu); g_kids[pid] = {nullptr, nullptr, true, p.code, p.win}; } g_cv.notify_all(); posix_child_ended(); } }
 static DWORD WINAPI orphans(void *) { for (;;) { Sleep(100); take_orphans(); } }
+// A start keeps every core busy for some ten seconds, so `ios start` begins a phone below the PC's other programs (IOSRUN_GENTLE) and each program of the phone inherits that. Here it ends: when half of the PC has been idle for two seconds, or after
+// a minute, for a phone in use is worth as much as the rest. Twice more, for those that a program still below started meanwhile
+static DWORD WINAPI gentle(void *) {
+    auto idle = [](u64 &i, u64 &all) { FILETIME a, k, u; if (!GetSystemTimes(&a, &k, &u)) return false; auto n = [](FILETIME t) { return (u64)t.dwHighDateTime << 32 | t.dwLowDateTime; }; i = n(a); all = n(k) + n(u); return true; };      // the kernel's time has the idle time in it
+    u64 i = 0, all = 0; int calm = 0; for (int s = 0; s < 60 && calm < 2; s++) { const u64 wi = i, wa = all; Sleep(1000); if (!idle(i, all)) continue; calm = s >= 12 && all > wa && (i - wi) * 2 > all - wa ? calm + 1 : 0; }
+    for (const int wait : {500, 3000, 0}) { for (Proc &p : T->p) if (const u32 w = p.win; p.pid && w && p.state != DEAD) if (const HANDLE h = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, w)) { if (GetPriorityClass(h) == BELOW_NORMAL_PRIORITY_CLASS) SetPriorityClass(h, NORMAL_PRIORITY_CLASS); CloseHandle(h); } Sleep(wait); }
+    return 0; }
 static void init() {
     static std::once_flag once; std::call_once(once, [] {
         SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE}; const S t = env("IOSRUN_PROCS"); HANDLE h = t.empty() ? CreateFileMappingA(INVALID_HANDLE_VALUE, &sa, PAGE_READWRITE, 0, sizeof(Table), nullptr) : (HANDLE)strtoull(t.c_str(), nullptr, 16);
@@ -31,6 +38,7 @@ static void init() {
         const S n = env("IOSRUN_PID"); g_me = n.empty() ? number() : atoi(n.c_str()); Proc &p = *slot(g_me); if (n.empty()) p.group = p.session = g_me; p.win = GetCurrentProcessId(); SetEnvironmentVariableA("IOSRUN_PID", nullptr);
         const S k = env("IOSRUN_KIDS"); SetEnvironmentVariableA("IOSRUN_KIDS", nullptr); for (const char *c = k.c_str(); *c;) { char *e; const int pid = strtol(c, &e, 10); const HANDLE x = (HANDLE)strtoull(e + 1, &e, 16); SetHandleInformation(x, HANDLE_FLAG_INHERIT, 0); adopt(pid, x); c = *e ? e + 1 : e; }
         if (g_me == 1) CloseHandle(CreateThread(nullptr, 65536, orphans, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr));
+        if (g_me == 1 && !env("IOSRUN_GENTLE").empty()) { SetEnvironmentVariableA("IOSRUN_GENTLE", nullptr); CloseHandle(CreateThread(nullptr, 65536, gentle, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr)); }
         CloseHandle(CreateThread(nullptr, 65536, signals, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr)); });
 }
 // ---- the end of a child

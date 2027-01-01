@@ -450,6 +450,19 @@ So that the PC stays usable meanwhile, a phone starts below the PC's other progr
 
 Windows' search does not index `AppData`, where the phones are, so it needs no setting.
 
+An antivirus exclusion for the phones' folder halved Defender's work (34 to 42 instead of 64 to 68 seconds of processor time in a start), but the lock screen came no sooner (24.6 to 26.8 seconds with it, 25.8 to 26.5 without). So the guide does not ask for one.
+
+## The Files app and iOS's search
+
+Recents in Files never ended and On My iPhone was missing. Two causes were Windows' (`src/os_windows.cpp`, checked by `tools/checks/shorttest.cpp`):
+
+- A file that is mapped cannot be made shorter. Spotlight empties its index that way. Our own views are taken away meanwhile and placed again; a view in another program still forbids it.
+- A file that grows was not seen where it had been mapped beyond its end. So the index was damaged, and `searchd` ended again and again. Damaged indexes are repaired by iOS.
+
+The others were the engine's, on Linux too: who may work for another persona (`persona_may` in `src/proc.cpp`, after Apple's public kernel source), `openbyid_np`, the number of a file's folder, a document's number, and `FSIOC_CAS_BSDFLAGS`.
+
+Tested on January 1, 2027, on Windows with a normal and a slim iPhone 16 (26.6.2): a text file put there from the PC opens, and a new folder is made. On the slim one only that On My iPhone opens; its Recents need `--keep search`. Not done: a change shows only when the folder is opened again, as no list of file changes is given to iOS.
+
 ## Safari's slow first page
 
 A first page usually takes 5 to 8 s from nothing (Safari has four programs to start), but sometimes took 14 to 25 s. In a slow one nobody worked: Safari waited for the server's certificate. The phone uses IPv4 only, and on the connection this was measured on IPv4 stalls now and then: of 45 connections

@@ -14,11 +14,12 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <vector>
 #ifdef IOSNATIVE                                                                                  // with the engine: its own table of open files (src/windows/posix)
-extern "C" void *posix_handle(int fd); extern bool (*posix_reachable)(uint64_t, uint64_t); extern void (*posix_gone)(int); extern bool (*posix_halted)(int); static bool halted(int); extern bool (*posix_shorten)(void *, long long); static bool shorten(void *, long long); static const bool g_joined = (posix_shorten = shorten, posix_reachable = os_reachable, posix_gone = os_process_gone, posix_halted = halted, true);
+extern "C" void *posix_handle(int fd); extern bool (*posix_reachable)(uint64_t, uint64_t); extern void (*posix_gone)(int); extern bool (*posix_halted)(int); static bool halted(int); extern bool (*posix_shorten)(void *, long long); extern std::atomic<bool> posix_short; static bool shorten(void *, long long); static const bool g_joined = (posix_shorten = shorten, posix_reachable = os_reachable, posix_gone = os_process_gone, posix_halted = halted, true);
 #else
 #include <io.h>
 static void *posix_handle(int fd) { return (void *)_get_osfhandle(fd); }
@@ -118,12 +119,20 @@ constexpr u64 K4 = 4096, kChunk = 65536, kLow = 0x100000000, kHigh = 0x100000000
 enum Kind : u8 { EMPTY, PRIVATE, SHARED };
 struct Section { HANDLE h; ~Section() { CloseHandle(h); } };
 struct View { u64 at, len, off; std::shared_ptr<Section> sec; bool copy; };                  // len: as far as the file goes. copy: writes stay ours (Windows copies the page), else they go to the section
-struct Ent { u64 end; u8 prot; Kind kind; bool wrote; u64 off; std::shared_ptr<View> v; };   // wrote: it could be written at some time. v: null for ordinary memory
+struct Ent { u64 end; u8 prot; Kind kind; bool wrote; u64 off; std::shared_ptr<View> v; u64 file = 0; };   // wrote: it could be written at some time. v: null for ordinary memory. file: the number of the file that should be here, from off on, but is too short so far (longer)
 using Ents = std::map<u64, Ent>; static Ents &g_ents = *new Ents; static SRWLOCK g_mem = SRWLOCK_INIT; static thread_local bool t_busy;
 static struct { u64 at = 0, size = 0; HANDLE h = nullptr; } g_region;
 struct Change { Change() { AcquireSRWLockExclusive(&g_mem); t_busy = true; } ~Change() { t_busy = false; ReleaseSRWLockExclusive(&g_mem); } };
 struct Look { Look() { AcquireSRWLockShared(&g_mem); t_busy = true; } ~Look() { t_busy = false; ReleaseSRWLockShared(&g_mem); } };
 static decltype(&VirtualAlloc2) VA2; static decltype(&MapViewOfFile3) MV3; static decltype(&UnmapViewOfFile2) UV2;
+#ifdef IOSNATIVE
+static std::set<u64> &g_waiting = *new std::set<u64>;                                          // the files that are shorter than a place where they are mapped
+static u64 number(HANDLE f, u64 *size = nullptr) { BY_HANDLE_FILE_INFORMATION x; if (!GetFileInformationByHandle(f, &x)) return 0; if (size) *size = (u64)x.nFileSizeHigh << 32 | x.nFileSizeLow; return (u64)x.nFileIndexHigh << 32 | x.nFileIndexLow; }
+static void wait_for(Ent &e, u64 file, u64 off) { if (!file) return; e.file = file; e.off = off; g_waiting.insert(file); posix_short = true; }
+#else
+static u64 number(HANDLE) { return 0; }
+static void wait_for(Ent &, u64, u64) {}
+#endif
 static u64 up(u64 v) { return (v + K4 - 1) & ~(K4 - 1); }
 static bool fail(int e) { errno = e; return false; }
 static DWORD page(const Ent &e) { return !e.prot ? PAGE_NOACCESS : !(e.prot & 2) ? PAGE_READONLY : e.v && e.v->copy ? PAGE_WRITECOPY : PAGE_READWRITE; }
@@ -206,23 +215,30 @@ static bool ready(u64 at, u64 size, int flags) {                                
 static bool empty(u64 at, u64 end, int prot, Kind k) {                                        // into a hole of that size
     if (!VA2(nullptr, (void *)at, end - at, MEM_RESERVE | MEM_REPLACE_PLACEHOLDER, PAGE_READWRITE, nullptr, 0)) return fail(ENOMEM); g_ents[at] = {end, (u8)prot, k, true, 0, nullptr}; if (prot && end - at <= kChunk) promise(at, end, page(g_ents[at])); return true;
 }
-static bool view(u64 at, u64 end, int prot, HANDLE sec, u64 off, u64 len, bool own) {
+static bool view(u64 at, u64 end, int prot, HANDLE sec, u64 off, u64 len, bool own, u64 file = 0) {
     auto v = std::make_shared<View>(View{at, len, off, std::make_shared<Section>(sec), own}); const u64 to = up(at + len); if (!put_view(v)) return fail(ENOMEM);
     Ent &e = g_ents[at] = {to, (u8)prot, own ? PRIVATE : SHARED, (prot & 2) != 0, off, v}; if (!guard(at, e)) { UV2(GetCurrentProcess(), (void *)at, MEM_PRESERVE_PLACEHOLDER); g_ents.erase(at); return fail(EACCES); }
-    return to >= end || empty(to, end, prot, own ? PRIVATE : SHARED);                         // past the file's end
+    if (to >= end) return true; if (!empty(to, end, prot, own ? PRIVATE : SHARED)) return false; wait_for(g_ents[to], file, off + (to - at)); return true;   // past the file's end
 }
 bool os_map(u64 at, u64 size, int prot, int flags) { Change c; size = up(size); return ready(at, size, flags) && empty(at, at + size, prot, flags & kSharedMap ? SHARED : EMPTY); }
 bool os_map_file(u64 at, u64 size, int prot, int fd, u64 off, int flags) {
     const HANDLE f = posix_handle(fd); LARGE_INTEGER z; if (f == INVALID_HANDLE_VALUE) return fail(EBADF); if (off % K4) return fail(EINVAL); if (!GetFileSizeEx(f, &z)) return fail(ENODEV); size = up(size); const bool own = !(flags & kSharedMap); HANDLE s = nullptr;
     const u64 len = off < (u64)z.QuadPart ? std::min<u64>(size, z.QuadPart - off) : 0;
     if (len) { if (own) s = CreateFileMappingA(f, nullptr, PAGE_WRITECOPY, 0, 0, nullptr); else { s = CreateFileMappingA(f, nullptr, PAGE_READWRITE, 0, 0, nullptr); if (!s && !(prot & 2)) s = CreateFileMappingA(f, nullptr, PAGE_READONLY, 0, 0, nullptr); } if (!s) return fail(EACCES); }
-    Change c; if (!ready(at, size, flags)) { const int e = errno; if (s) CloseHandle(s); return fail(e); } return len ? view(at, at + size, prot, s, off, len, own) : empty(at, at + size, prot, own ? PRIVATE : SHARED);
+    Change c; if (!ready(at, size, flags)) { const int e = errno; if (s) CloseHandle(s); return fail(e); } const u64 file = !own && off + size > (u64)z.QuadPart ? number(f) : 0;      // a file that grows is then seen in its views, as on Linux
+    if (len) return view(at, at + size, prot, s, off, len, own, file); if (!empty(at, at + size, prot, own ? PRIVATE : SHARED)) return false; wait_for(g_ents[at], file, off); return true;
 }
 #ifdef IOSNATIVE
-// A file that is mapped cannot be made shorter on Windows, and iOS does just that (Spotlight empties its index so). So our own views of it are taken away meanwhile. What lies behind the new end is empty memory then: Linux would end a program that
-// looks there, and would show what is written there later, which this does not. Another program's view still forbids it.
+// A file that is mapped cannot be made shorter on Windows, and iOS does just that (Spotlight empties its index so). So our own views of it are taken away meanwhile. What lies behind the new end is empty memory then (Linux would end a program that
+// looks there), until the file is longer again: then its views show it, as they do on Linux. n < 0: it was written, so it may be longer. Another program's view still forbids it.
+static bool longer(HANDLE f) {
+    u64 n = 0; const u64 id = number(f, &n); if (!id) return false; { Look l; if (!g_waiting.count(id)) return true; }
+    Change c; std::vector<u64> at; bool more = false; for (auto &[a, e] : g_ents) if (e.file == id && !e.v) { if (n > e.off) at.push_back(a); more |= n < e.off + (e.end - a); } if (!more) g_waiting.erase(id); if (at.empty()) return true;
+    HANDLE g = ReOpenFile(f, GENERIC_READ | GENERIC_WRITE, 7, 0); if (g == INVALID_HANDLE_VALUE) g = ReOpenFile(f, GENERIC_READ, 7, 0); if (g == INVALID_HANDLE_VALUE) return false; HANDLE h = CreateFileMappingA(g, nullptr, PAGE_READWRITE, 0, 0, nullptr); if (!h) h = CreateFileMappingA(g, nullptr, PAGE_READONLY, 0, 0, nullptr); CloseHandle(g); if (!h) return false; const auto s = std::make_shared<Section>(h);
+    for (const u64 a : at) { const u64 len = std::min(g_ents[a].end - a, n - g_ents[a].off), to = up(a + len); split(to); Ent &e = g_ents[a]; const auto v = std::make_shared<View>(View{a, len, e.off, s, false}); if (!VirtualFree((void *)a, to - a, MEM_RELEASE | MEM_PRESERVE_PLACEHOLDER) || !put_view(v)) stop("cannot place a longer file"); e.v = v; e.file = 0; if (!guard(a, e)) stop("cannot protect a longer file"); } return true;
+}
 static bool shorten(void *f, long long n) {
-    FILE_END_OF_FILE_INFO z; z.EndOfFile.QuadPart = n; auto cut = [&] { return SetFileInformationByHandle(f, FileEndOfFileInfo, &z, sizeof z) != 0; }; if (cut()) return true; DWORD err = GetLastError(); if (err != ERROR_USER_MAPPED_FILE) return false;
+    FILE_END_OF_FILE_INFO z; z.EndOfFile.QuadPart = n; auto cut = [&] { return SetFileInformationByHandle(f, FileEndOfFileInfo, &z, sizeof z) != 0; }; if (n < 0) return longer(f); if (cut()) { if (posix_short) longer(f); return true; } DWORD err = GetLastError(); if (err != ERROR_USER_MAPPED_FILE) return false;
     BY_HANDLE_FILE_INFORMATION me; if (!GetFileInformationByHandle(f, &me)) return false; HANDLE g = ReOpenFile(f, GENERIC_READ | GENERIC_WRITE, 7, 0); if (g == INVALID_HANDLE_VALUE) g = ReOpenFile(f, GENERIC_READ, 7, 0); if (g == INVALID_HANDLE_VALUE) { SetLastError(err); return false; }
     struct Was { u64 at, len, off; std::shared_ptr<Section> own; }; std::vector<Was> all; bool ok = true; { Change c;
         for (auto i = g_ents.begin(); i != g_ents.end(); ++i) { const auto &v = i->second.v; if (!v || (!all.empty() && all.back().at == v->at)) continue; wchar_t w[1100] = L"\\\\?\\GLOBALROOT"; if (!GetMappedFileNameW(GetCurrentProcess(), (void *)v->at, w + 14, 1024)) continue;
@@ -231,11 +247,12 @@ static bool shorten(void *f, long long n) {
         for (Was &w : all) { DWORD old; bool copy = false; ents(w, [&](u64 a, Ent &e) { copy = e.v->copy; VirtualProtect((void *)a, e.end - a, PAGE_READONLY, &old); }); if (!copy) continue;                                                            // nobody writes any more: who does, waits
             const u64 size = up(w.len); const HANDLE h = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, size >> 32, (DWORD)size, nullptr); void *to = h ? MapViewOfFile(h, FILE_MAP_WRITE, 0, 0, 0) : nullptr; if (to) { memcpy(to, (void *)w.at, size); UnmapViewOfFile(to); w.own = std::make_shared<Section>(h); } else { if (h) CloseHandle(h); ok = false; } }      // a view whose writes stay ours keeps what it shows
         if (!ok || all.empty()) { for (Was &w : all) ents(w, [](u64 a, Ent &e) { guard(a, e); }); CloseHandle(g); SetLastError(ok ? err : ERROR_NOT_ENOUGH_MEMORY); return false; }
-        for (Was &w : all) { if (!UV2(GetCurrentProcess(), (void *)w.at, MEM_PRESERVE_PLACEHOLDER)) stop("cannot take a view of a file away"); ents(w, [](u64, Ent &e) { e.v = nullptr; }); }
+        for (Was &w : all) { if (!UV2(GetCurrentProcess(), (void *)w.at, MEM_PRESERVE_PLACEHOLDER)) stop("cannot take a view of a file away"); ents(w, [&](u64 a, Ent &e) { e.v = nullptr; e.off = w.off + (a - w.at); }); }
         ok = cut(); err = GetLastError();
         for (Was &w : all) { const u64 end = up(w.at + w.len), has = !ok ? w.len : (u64)n > w.off ? std::min(w.len, (u64)n - w.off) : 0, mid = up(w.at + has); split(mid);
             if (has) { std::shared_ptr<Section> s = w.own; if (!s) { HANDLE h = CreateFileMappingA(g, nullptr, PAGE_READWRITE, 0, 0, nullptr); if (!h) h = CreateFileMappingA(g, nullptr, PAGE_READONLY, 0, 0, nullptr); if (!h) stop("cannot map a file again"); s = std::make_shared<Section>(h); }
                 const auto v = std::make_shared<View>(View{w.at, has, w.own ? 0 : w.off, s, false}); if (!put_view(v)) stop("cannot place a file again"); ents({w.at, has, 0, nullptr}, [&](u64 a, Ent &e) { e.v = v; if (!guard(a, e)) stop("cannot protect a file again"); }); }
+            if (!w.own) for (auto i = at_or_after(mid); i != g_ents.end() && i->first < end; ++i) wait_for(i->second, (u64)me.nFileIndexHigh << 32 | me.nFileIndexLow, i->second.off);
             if (mid < end && (!one_hole(mid, end) || !VA2(nullptr, (void *)mid, end - mid, MEM_RESERVE | MEM_REPLACE_PLACEHOLDER, PAGE_READWRITE, nullptr, 0))) stop("no memory behind the end of a file"); } }
     CloseHandle(g); SetLastError(err); return ok;
 }

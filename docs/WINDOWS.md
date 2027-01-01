@@ -333,9 +333,9 @@ allocating and freeing at the same time; the import's alignment. On Linux the sa
 | Test, on Intel | Card lost |
 |---|---|
 | Before, slim iPhone 16, start | in nearly every start |
-| Slim: start, Settings, Photos, Calendar, Maps, Health | in 2 of 5 runs, once at the Apple logo |
-| Normal iPhone 16: start, Settings, Photos, Calendar, Maps | in 6 of 7 runs, mostly as Maps opens |
-| The same on the NVIDIA card, twice round | never, in 2 runs |
+| Slim: start, Settings, Photos, Calendar, Maps, Health | in 1 of 4 runs |
+| Normal iPhone 16: start, Settings, Photos, Calendar, Maps | in 6 of 7 runs, in the first drawings or as Maps opens |
+| The same on the NVIDIA card, twice round | never, in 1 run |
 
 What is left is a loss by chance, so one good run says nothing: take five or more. With each submission waited for before the next, the loss comes at once (never after a wait of 1.5 s, so it is no endless shader), and in copies: in 3 of 3 such runs in the one of Maps' full picture with 4 samples. By themselves, in a small program, these do no harm: imports of stitched memory, 3000 of them; copies that end at an import's last byte; `vkCmdCopyImage` between pictures with 4 samples and different formats. What does not help: 64 KB or 1 MB more memory
 behind each import; the other memory type; a pause of 10 ms after each allocation; no pipeline libraries; no memory priorities; no local reads, feedback loops and pixel interlock (3 of 8 runs lost). A trap: the GPU's part gets only variables whose names begin with `IOSRUN_`, `REIMS_`, `M2V_`, `METAL2VULKAN_` or `VK_`; a switch with another name does nothing. Next: Vulkan's validation layer, a newer driver, and which copies of several samples it is.

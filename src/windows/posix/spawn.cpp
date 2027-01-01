@@ -13,6 +13,8 @@ struct Table { std::atomic<u32> last, root; std::atomic<u32> publock, heldlock, 
 struct Kid { HANDLE h, wait; bool ended; DWORD code; u32 win; };
 static Table *T; static u32 g_me; static std::mutex &g_mu = *new std::mutex; static std::condition_variable &g_cv = *new std::condition_variable; static std::map<int, Kid> &g_kids = *new std::map<int, Kid>;
 bool (*posix_halted)(int win);                                                               // halted (src/os_windows.cpp), likewise
+bool (*posix_shorten)(void *file, long long size);                                                 // sets the length of a file that this program has mapped (src/os_windows.cpp), likewise
+std::atomic<bool> posix_short{false};                                                         // such a file is shorter than it is mapped: whoever makes it longer has to say so
 void (*posix_gone)(int win);                                                                 // os_process_gone (src/os.h), if the engine is there
 static S env(const char *n) { char b[4096]; const DWORD k = GetEnvironmentVariableA(n, b, sizeof b); return k && k < sizeof b ? S(b, k) : S(); }
 static Proc *slot(u32 pid) { Proc *p = &T->p[pid % kProcs]; return pid && p->pid == pid ? p : nullptr; }

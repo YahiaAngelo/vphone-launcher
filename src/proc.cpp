@@ -154,8 +154,12 @@ static int start(Thread &t, u64 pidp, const char *path, u64 desc, u64 argv, u64 
 }
 
 // ---- personas: whose account a process works for. The five of the real phone (tools/persona); launchd puts programs into one when it starts them.
+struct Persona { u32 id, type; const char *name; u32 uid; }; static const Persona all[] = {{100, 4, "FEEDEEEE-DDDD-CCCC-BBBB-3333000001F5", 501}, {99, 4, "FEEDEEEE-DDDD-CCCC-BBBB-330000000000", ~0u}, {1000, 5, "FEEDEEEE-DDDD-CCCC-BBBB-0000000001F5", 501}, {200, 6, "FEEDEEEE-DDDD-CCCC-BBBB-5555000001F5", 501}, {199, 6, "FEEDEEEE-DDDD-CCCC-BBBB-550000000000", ~0u}};
+// Who may work for other personas: programs in one of the kinds system (4) and system proxy (6), and only for the same account unless theirs belongs to none (persona_is_adoption_allowed and bank_task_can_adopt_persona in XNU). launchd has none and is left alone
+static const Persona *persona_of(u32 id) { for (auto &p : all) if (p.id == id) return &p; return nullptr; }
+bool persona_any(u32 own) { const Persona *p = persona_of(own); return p && (p->type == 4 || p->type == 6); }
+bool persona_may(u32 own, u32 want) { if (own == want || !own) return true; const Persona *w = persona_of(want); return persona_any(own) && (persona_of(own)->uid == ~0u || (w && w->uid == persona_of(own)->uid)); }
 int persona_call(u32 op, u64 info, u64 idp, u64 lenp, u64 path) {
-    struct Persona { u32 id, type; const char *name; u32 uid; }; static const Persona all[] = {{100, 4, "FEEDEEEE-DDDD-CCCC-BBBB-3333000001F5", 501}, {99, 4, "FEEDEEEE-DDDD-CCCC-BBBB-330000000000", ~0u}, {1000, 5, "FEEDEEEE-DDDD-CCCC-BBBB-0000000001F5", 501}, {200, 6, "FEEDEEEE-DDDD-CCCC-BBBB-5555000001F5", 501}, {199, 6, "FEEDEEEE-DDDD-CCCC-BBBB-550000000000", ~0u}};
     auto fill = [&](u32 id) { for (auto &p : all) if (p.id == id) { u8 *b = (u8 *)untag(info); const u32 v = *(u32 *)b; if (v != 1 && v != 2) return 22; const size_t n = v == 1 ? 344 : 348; memset(b + 4, 0, n - 4); u32 *w = (u32 *)b; w[1] = p.id; w[2] = p.type; snprintf((char *)b + 88, 256, "%s", p.name); if (v == 2) w[86] = p.uid; return 0; } return 3; };
     u32 *id = (u32 *)untag(idp); switch (op) {
     case 4: if (!g_space->persona) return 3; *id = g_space->persona; return 0;

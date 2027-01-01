@@ -24,7 +24,7 @@ void set_flags(const char *path, int fd, u32 flags) { Owner o = owner_of(path, f
 void own_new(const std::string &path) { size_t k = path.find_last_not_of('/'); k = path.rfind('/', k); const u32 g = k == std::string::npos ? 0 : owner_of(path.substr(0, k ? k : 1).c_str()).gid; if (g_space->uid || g) set_owner(path.c_str(), -1, g_space->uid, g); }
 
 // The number of the folder a file is in. A program turns such a number back into a path with fsgetpath, so the folders given out are remembered (by each program for itself).
-static std::mutex g_folder_lock; static std::unordered_map<u64, std::string> g_folders;
+static std::mutex g_folder_lock; static std::unordered_map<u64, std::string> g_folders, g_items;      // items: files and folders whose own number was given out
 static u64 parent_number(const std::string &path) {
     size_t k = path.find_last_not_of('/'); k = path.rfind('/', k); if (k == std::string::npos || !k) return 2;
     const std::string self = guest_path(path.substr(0, path.find_last_not_of('/') + 1)), up = path.substr(0, k), g = guest_path(up); if (self == "/" || self == "/private/var") return 1; if (g == "/" || g == "/private/var") return 2;
@@ -35,8 +35,8 @@ std::string folder_by_number(u32 vol, u64 n) {
     if (n == 2) return vol == kSysVol ? "/" : vol == kDataVol ? "/private/var" : vol == kHomeVol ? "/private/var/mobile" : "";
     struct stat s; static const std::string cache = host_path("/System/Cryptexes/OS/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e");       // iOS' loader asks for the file of the library cache so, and programs (cloudd, Reminders) ask the loader
     if (!stat(cache.c_str(), &s)) { place_volume(s, cache.c_str(), -1); if (s.st_ino + ino_base(s.st_dev) == n && volume_of(s.st_dev) == vol) return "/System/Cryptexes/OS/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e"; }
-    std::lock_guard l(g_folder_lock); auto i = g_folders.find(n);
-    if (i == g_folders.end() || stat(i->second.c_str(), &s)) return ""; place_volume(s, i->second.c_str(), -1); if (s.st_ino + ino_base(s.st_dev) != n || volume_of(s.st_dev) != vol) return ""; return guest_path(i->second);
+    std::lock_guard l(g_folder_lock); auto i = g_folders.find(n); if (i == g_folders.end()) { i = g_items.find(n); if (i == g_items.end()) return ""; }
+    if (stat(i->second.c_str(), &s)) return ""; place_volume(s, i->second.c_str(), -1); if (s.st_ino + ino_base(s.st_dev) != n || volume_of(s.st_dev) != vol) return ""; return guest_path(i->second);
 }
 
 // getattrlist: `path` is the Linux file, `guest` its iPhone path. Returns a Linux errno.
@@ -57,10 +57,11 @@ int get_attributes(const std::string &path, const std::string &guest, u64 list, 
     for (u32 b = 1; b && b != 0x80000000u; b <<= 1) if (com & b) switch (b) {
         case 1: str(base); break; case 2: u4(volume_of(s.st_dev)); break; case 4: u4(volume_of(s.st_dev)); u4(26); break;
         case 8: u4(S_ISREG(s.st_mode) ? 1 : d ? 2 : S_ISBLK(s.st_mode) ? 3 : S_ISCHR(s.st_mode) ? 4 : S_ISLNK(s.st_mode) ? 5 : S_ISSOCK(s.st_mode) ? 6 : 7); break;
-        case 0x10: u4(26); break; case 0x20: case 0x40: u8_(s.st_ino + ino_base(s.st_dev)); break; case 0x80: u8_(0); break; case 0x100: u4(0); break;
+        case 0x10: u4(26); break; case 0x20: case 0x40: u8_(s.st_ino + ino_base(s.st_dev)); break; case 0x80: u8_(parent_number(path)); break; case 0x100: u4(0); break;
         case 0x200: case 0x800: when(s.st_ctim); break; case 0x400: case 0x10000000: when(s.st_mtim); break; case 0x1000: when(s.st_atim); break; case 0x2000: u8_(0); u8_(0); break;
         case 0x4000: o.append(32, 0); break; case 0x8000: u4(owner_of(path.c_str()).uid); break; case 0x10000: u4(owner_of(path.c_str()).gid); break; case 0x20000: u4(s.st_mode); break; case 0x40000: u4(owner_of(path.c_str()).flags); break;
-        case 0x80000: case 0x100000: u4(0); break; case 0x200000: u4(7); break; case 0x2000000: u8_(s.st_ino + ino_base(s.st_dev)); break; case 0x4000000: u8_(parent_number(path)); break;
+        case 0x80000: u4(0); break; case 0x100000: u4(owner_of(path.c_str()).flags & 0x40 ? (u32)(s.st_ino ^ s.st_ino >> 32) | 1u << 31 : 0); break; case 0x200000: u4(7);   // a document's number: a file that is tracked (0x40) has one
+        break; case 0x2000000: { const u64 k = s.st_ino + ino_base(s.st_dev); u8_(k); std::lock_guard l(g_folder_lock); if (g_items.size() > 8192) g_items.clear(); g_items[k] = path; break; } case 0x4000000: u8_(parent_number(path)); break;
         case 0x8000000: str(guest.compare(0, 5, "/var/") && guest != "/var" ? guest : "/private" + guest); break; case 0x20000000: break; case 0x40000000: u4(class_of(path.c_str(), -1)); break; default: left |= b; }
     const bool sys = volume_of(s.st_dev) == kSysVol; const size_t at_var = guest.compare(0, 8, "/private") ? 0 : 8; const bool home = !guest.compare(at_var, 11, "/var/mobile") && (guest.size() == at_var + 11 || guest[at_var + 11] == '/');   // the same answers as statfs_of in kern.cpp
     struct statvfs v{}; if (vol) statvfs(path.c_str(), &v); const u64 fr = v.f_frsize; vol &= ~0x80000000u; u32 vleft = 0;

@@ -191,6 +191,9 @@ void bsd_call(Thread &t, int nr) {
     case 446: case 459: case 556: case 557: case 323: case 65: case 229: case 221: case 524: case 159: case 167: case 526: case 36: case 487: case 122: case 482: break;
     case 458: if (a0 == 1) { static u64 *next = nullptr; Locked l; if (!next) next = &SH->coalition; *(u64 *)a1 = ++*next + 1; } break;   // process groupings: numbers only
     case 242: case 245: if ((u32)a1 == 0xc0084a44) break;                      // "may be thrown away when space runs out": noted by nobody
+        if ((u32)a1 == 0x40084a4a) { *(u64 *)untag(a2) = 0; break; }                            // APFS, 8 bytes to be read. Unnamed in what Apple publishes; the Files app's provider finds no item where it is refused, and takes 0
+        if ((u32)a1 == 0xc00c4114) { u32 *w = (u32 *)untag(a2); const std::string h = nr == 245 ? std::string() : host_path(gs(a0)); const int fd = nr == 245 ? (int)a0 : -1; if (fd >= 0 ? fcntl(fd, F_GETFD) < 0 : access(h.c_str(), F_OK)) { e = nr == 245 ? 9 : 2; break; }      // FSIOC_CAS_BSDFLAGS: new flags if the old ones are as expected
+            w[2] = owner_of(h.c_str(), fd).flags; if (w[2] != w[0]) e = 35; else set_flags(h.c_str(), fd, w[1]); break; }
         if (g_trace) logf("  fsctl %lx: not supported", a1); e = 45; break;
     case 234: case 235: { std::string h = nr == 235 ? fdp(a0) : host_path(gs(a0)); auto n = lgetxattr(h.c_str(), ("user.apple." + std::string(gs(a1))).c_str(), (void *)a2, a3); if (n < 0) e = errno == ERANGE ? 34 : errno == ENOENT ? 2 : 93; else r = n; break; }
     case 236: case 237: { std::string h = nr == 237 ? fdp(a0) : host_path(gs(a0)); sys(lsetxattr(h.c_str(), ("user.apple." + std::string(gs(a1))).c_str(), (void *)a2, a3, 0)); break; }
@@ -339,6 +342,8 @@ void bsd_call(Thread &t, int nr) {
             struct Q { u64 hash; u32 size, zero; u64 category; } *q = (Q *)untag(a2); if (!in_trust_cache((const u8 *)untag(q->hash), q->size)) e = 2; else q->category = 0; }
         else { if (g_trace) logf("  mac policy %s call %ld", pol.c_str(), a1); e = 78; } break; }
     case 454: break;                                                            // system_override: launchd's hint to hurry while services restart; without an answer it stops the phone
+    case 479: { const u32 vol = *(u32 *)untag(a0); const u64 n = *(u64 *)untag(a1); const std::string p = folder_by_number(vol, n); if (p.empty()) e = 2; else { const int fl = open_flags(a2 & ~0xe00u); sys(open(host_path(p.c_str()).c_str(), fl)); }      // openbyid_np(volume, file number, flags): what fsgetpath would say, opened
+        if (g_trace) logf("  open number %lx of %x: %s -> %ld", n, vol, p.c_str(), e ? -(i64)e : r); break; }
     case 427: {      // fsgetpath(buffer, size, volume, file number)
         const std::string at = folder_by_number(a2 ? *(u32 *)untag(a2) : 0, a3);
         if (at.empty()) { e = 2; if (g_trace) logf("  file number %lu: not known", a3); } else if (a1 < at.size() + 1) e = 28; else { strcpy((char *)untag(a0), at.c_str()); r = at.size() + 1; } break; }

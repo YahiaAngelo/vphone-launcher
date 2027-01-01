@@ -216,7 +216,7 @@ i64 msg_receive_into(Thread &t, Msg *m, u64 buf, u32 cap, u64 aux, u32 auxcap, u
     for (u32 i = 0; i < m->ndesc; i++) if (m->desc[i].type == 1 || m->desc[i].type == 3) { u32 n = m->desc[i].size; if (n) { addr[i] = vm_alloc(pgup(n)); memcpy((void *)addr[i], m->desc[i].mem, n); } }
     auto name = [&](Port *p, u32 d) -> u32 { if (!p) return 0; return d == MOVE_SEND ? name_of_send(g_space, p) : d == MOVE_SONCE ? name_sonce(g_space, p) : name_recv(g_space, p); };
     { Locked l; Port *d = m->dst; ctx = d->ctx; seq = d->seqno - 1; u32 rn = m->reply ? name(m->reply, m->replydisp) : 0;
-      h[0] = (m->complex ? 1u << 31 : 0) | (m->reply ? m->replydisp : 0) | (m->once ? MOVE_SONCE : MOVE_SEND) << 8; h[1] = m->size; h[2] = rn; h[3] = d->rname; h[4] = 0; h[5] = m->id; if (m->voucher) { if (opt & 0x800) { h[4] = name(m->voucher, MOVE_SEND); h[0] |= MOVE_SEND << 16; } else drop_right(m->voucher, MOVE_SEND); }
+      h[0] = (m->complex ? 1u << 31 : 0) | (m->reply ? m->replydisp : 0) | (m->once ? MOVE_SONCE : MOVE_SEND) << 8; h[1] = m->size; h[2] = rn; h[3] = d->rname; h[4] = 0; h[5] = m->id; if (m->voucher) { if (opt & 0x800) { own_persona(m->voucher); h[4] = name(m->voucher, MOVE_SEND); h[0] |= MOVE_SEND << 16; } else drop_right(m->voucher, MOVE_SEND); }
       for (u32 i = 0; i < m->ndesc; i++) { Desc &q = m->desc[i]; if (q.type == 0 || q.type == 4) names[i] = name(q.port, q.disp); else if (q.type == 2) for (u32 k = 0; k < q.size; k++) pn[i].push_back(name(q.ports[k], q.disp)); } }
     memcpy(b, h, 24); if (m->size > 24) memcpy(b + 24, m->body, m->size - 24);
     if (m->complex) { u8 *p = b + 28; for (u32 i = 0; i < m->ndesc; i++) { Desc &q = m->desc[i];

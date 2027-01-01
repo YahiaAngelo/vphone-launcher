@@ -32,7 +32,8 @@ struct Model { std::string machine, board; u32 w, h; }; const Model &model(); co
 struct Desc { u8 type, disp, copy; u16 gflags; Port *port; void *mem; u32 size; Port **ports; u64 ctx; };
 // On whose behalf a request is made: who asked first and who passed it on last, plus what libdispatch stores (keys 4 and 7).
 struct Party { u64 unique; i32 pid; u32 flags, version, persona, uid, gid; u8 uuid[16]; };
-struct Voucher { bool bank = false; Party first{}, last{}; struct { u32 cmd = 0, n = 0; u8 b[192]; } keep[9]; };
+struct Voucher { bool bank = false; Party first{}, last{}; u32 persona = 0; struct { u32 cmd = 0, n = 0; u8 b[192]; } keep[9]; };
+void own_persona(Port *&voucher);                                                              // who receives a voucher and may not work for its persona stays with his own, as the kernel sees to on receiving (src/mach.cpp). Lock held
 struct Msg {
     Msg *next; Port *dst; Port *reply; Port *voucher; u8 replydisp; bool once; i32 id; u32 size, ndesc; bool complex;   // size: with the header
     u8 *body; Desc *desc; u8 *aux; u32 auxsize; u32 uid, gid, pid, pidver, prio;

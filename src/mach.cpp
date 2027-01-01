@@ -221,15 +221,20 @@ static u32 kernel_rpc(Thread &t, u64 buf, Hdr h, Port *dest) {
 }
 
 // ---- vouchers ---------------------------------------------------------------------------------------------------------------
+extern bool persona_any(u32 own), persona_may(u32 own, u32 want);
 static Party party() { Space *s = g_space; return {s->ver, s->pid, 0, s->ver, s->persona, s->uid, s->gid, {}}; }
 static Voucher *voucher_of(u32 n) { Port *p = lookup(g_space, n, T_SEND); return p && p->kind == K_VOUCHER ? (Voucher *)p->kobj : nullptr; }   // lock held
+void own_persona(Port *&v) {
+    const Voucher *o = v->kind == K_VOUCHER ? (Voucher *)v->kobj : nullptr; if (!o || !o->bank || persona_may(g_space->persona, o->persona)) return;
+    Port *p = port_new(K_VOUCHER); Voucher *s = sh_new<Voucher>(); *s = *o; s->persona = g_space->persona; p->kobj = (u64)s; p->srights = 1; drop_right(v, MOVE_SEND); v = p;
+}
 static i64 voucher_create(u64 recipes, u32 size, u32 *out) {
     Locked l; Voucher v; const u8 *r = (u8 *)untag(recipes); for (u32 at = 0; at + 16 <= size;) { const u32 *q = (u32 *)(r + at); const u32 key = q[0], cmd = q[1], n = q[3]; if (n > size - at - 16) return 4; const Voucher *old = q[2] ? voucher_of(q[2]) : nullptr; const u8 *c = r + at + 16; at += 16 + n; const bool all = key == ~0u, bank = all || key == 3;
-        if (cmd == 1) { if (old) { if (bank) { v.bank = old->bank; v.first = old->first; v.last = old->last; } for (u32 k = 0; k < 9; k++) if (all || k == key) v.keep[k] = old->keep[k]; } }
+        if (cmd == 1) { if (old) { if (bank) { v.bank = old->bank; v.first = old->first; v.last = old->last; v.persona = old->persona; } for (u32 k = 0; k < 9; k++) if (all || k == key) v.keep[k] = old->keep[k]; } }
         else if (cmd == 2) { if (bank) v.bank = false; for (u32 k = 0; k < 9; k++) if (all || k == key) v.keep[k] = {}; }
-        else if (cmd == 4 || cmd == 5 || cmd == 10) { if (old && bank) { v.bank = old->bank; v.first = old->first; } if (bank && v.bank) v.last = party(); }
-        else if (key == 3 && cmd == 610) { v.bank = true; v.first = v.last = party(); }
-        else if (key == 3 && cmd == 611) { if (old) { v.bank = old->bank; v.first = old->first; } if (!v.bank || n < 16) return 4; v.first.persona = *(u32 *)c; v.last = party(); }
+        else if (cmd == 4 || cmd == 5 || cmd == 10) { if (old && bank) { v.bank = old->bank; v.first = old->first; v.persona = old->persona; } if (bank && v.bank) { v.last = party(); if (cmd != 5 && !persona_may(g_space->persona, v.persona)) v.persona = g_space->persona; } }      // who takes it over and may not work for that persona stays with his own
+        else if (key == 3 && cmd == 610) { v.bank = true; v.first = v.last = party(); v.persona = g_space->persona; }
+        else if (key == 3 && cmd == 611) { if (old) { v.bank = old->bank; v.first = old->first; } if (!v.bank || n < 16) return 4; v.persona = *(u32 *)c; v.last = party(); }
         else if (key < 9 && n <= sizeof v.keep[0].b) { v.keep[key].cmd = cmd; v.keep[key].n = n; memcpy(v.keep[key].b, c, n); } }
     Port *p = port_new(K_VOUCHER); Voucher *s = sh_new<Voucher>(); *s = v; p->kobj = (u64)s; *out = name_make_send(g_space, p); port_unref(p); return 0;
 }
@@ -240,9 +245,9 @@ static u32 voucher_rpc(int id, u64 m, u32 name) {   // messages 5400 to 5404
     u32 *w = (u32 *)m; auto ret = [&](u32 e) { *(u64 *)(m + 24) = 0x100000000; w[8] = e; return 36u; }; auto bytes = [&](const void *p, u32 n) { const std::string c((const char *)p, n); ret(0); w[9] = n; memcpy((void *)(m + 40), c.data(), n); return 40 + ((n + 3) & ~3u); };
     const u32 key = w[8], cmd = w[9]; if (id == 5401) { u8 b[256]; u32 n = 0; if (i64 e = voucher_recipe(name, key, b, sizeof b, &n)) return ret(e); return bytes(b, n); }
     Locked l; Voucher *v = voucher_of(name); if (!v) return ret(4); if (id == 5400) return key < 9 ? bytes(v->keep[key].b, v->keep[key].n) : ret(4); if (id != 5403) return ret(46); if (key != 3) return ret(key == 2 ? 5 : 4);
-    if (cmd == 4) { const u32 any = entitled("com.apple.private.persona.adopt.any"); return bytes(&any, 4); }   // may this program act for any persona? libdispatch stops it when there is no answer
+    if (cmd == 4) { const u32 any = persona_any(g_space->persona); return bytes(&any, 4); }   // may this program act for any persona? libdispatch stops it when there is no answer
     if (!v->bank) return ret(5);
-    if (cmd == 1) return bytes(&v->first.pid, 4); if (cmd == 3) return bytes(&v->first.persona, 4); if (cmd == 2) { Party t[2] = {v->first, v->last}; return bytes(t, sizeof t); } return ret(4);
+    if (cmd == 1) return bytes(&v->first.pid, 4); if (cmd == 3) return bytes(&v->persona, 4); if (cmd == 2) { Party t[2] = {v->first, v->last}; return bytes(t, sizeof t); } return ret(4);
 }
 
 // ---- sending ---------------------------------------------------------------------------------------------------------------
